@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package conf;
+
+option go_package = "typemaster/internal/conf;conf";
+
+message Config {
+  message Bootstrap {
+    Server server = 1;
+    Data data = 2;
+    Auth auth = 3;
+  }
+  message Server {
+    string addr = 1;
+    int64 timeout = 2;
+  }
+  message Data {
+    string driver = 1;
+    string source = 2;
+  }
+  message Auth {
+    string jwt_secret = 1;
+    int64 expire_hours = 2;
+  }
+  Bootstrap bootstrap = 1;
+}

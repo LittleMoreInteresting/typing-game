@@ -1,0 +1,88 @@
+syntax = "proto3";
+
+package api.typemaster.v1;
+
+option go_package = "typemaster/api/typemaster/v1;v1";
+
+import "google/api/annotations.proto";
+
+// 成绩服务
+service ScoreService {
+  // 提交成绩（需认证）
+  rpc SubmitScore(SubmitScoreRequest) returns (SubmitScoreReply) {
+    option (google.api.http) = {
+      post: "/api/v1/scores"
+      body: "*"
+    };
+  }
+  // 获取个人成绩历史（需认证）
+  rpc GetScoreHistory(GetScoreHistoryRequest) returns (GetScoreHistoryReply) {
+    option (google.api.http) = {
+      get: "/api/v1/scores/history"
+    };
+  }
+  // 获取排行榜
+  rpc GetLeaderboard(GetLeaderboardRequest) returns (GetLeaderboardReply) {
+    option (google.api.http) = {
+      get: "/api/v1/scores/leaderboard"
+    };
+  }
+}
+
+message Score {
+  int64 id = 1;
+  int64 user_id = 2;
+  int64 text_id = 3;
+  int32 wpm = 4;
+  double accuracy = 5;
+  int32 duration_ms = 6;
+  int32 error_count = 7;
+  int32 char_count = 8;
+  int32 correct_count = 9;
+  string difficulty = 10;
+  string created_at = 11;
+  string username = 12;
+}
+
+message SubmitScoreRequest {
+  int64 text_id = 1;
+  int32 wpm = 2;
+  double accuracy = 3;
+  int32 duration_ms = 4;
+  int32 error_count = 5;
+  int32 char_count = 6;
+  int32 correct_count = 7;
+  string difficulty = 8;
+}
+
+message SubmitScoreReply {
+  Score score = 1;
+}
+
+message GetScoreHistoryRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+}
+
+message GetScoreHistoryReply {
+  repeated Score scores = 1;
+  int64 total = 2;
+}
+
+message GetLeaderboardRequest {
+  string difficulty = 1;
+  int32 limit = 2;
+}
+
+message LeaderboardEntry {
+  int32 rank = 1;
+  int64 user_id = 2;
+  string username = 3;
+  int32 wpm = 4;
+  double accuracy = 5;
+  int32 score_count = 6;
+}
+
+message GetLeaderboardReply {
+  repeated LeaderboardEntry entries = 1;
+}

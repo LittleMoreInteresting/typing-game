@@ -1,0 +1,115 @@
+syntax = "proto3";
+
+package api.typemaster.v1;
+
+option go_package = "typemaster/api/typemaster/v1;v1";
+
+import "google/api/annotations.proto";
+
+// 文本服务
+service TextService {
+  // 获取文本列表
+  rpc ListTexts(ListTextsRequest) returns (ListTextsReply) {
+    option (google.api.http) = {
+      get: "/api/v1/texts"
+    };
+  }
+  // 获取单个文本
+  rpc GetText(GetTextRequest) returns (GetTextReply) {
+    option (google.api.http) = {
+      get: "/api/v1/texts/{id}"
+    };
+  }
+  // 创建文本（管理员）
+  rpc CreateText(CreateTextRequest) returns (CreateTextReply) {
+    option (google.api.http) = {
+      post: "/api/v1/texts"
+      body: "*"
+    };
+  }
+  // 更新文本（管理员）
+  rpc UpdateText(UpdateTextRequest) returns (UpdateTextReply) {
+    option (google.api.http) = {
+      put: "/api/v1/texts/{id}"
+      body: "*"
+    };
+  }
+  // 删除文本（管理员）
+  rpc DeleteText(DeleteTextRequest) returns (DeleteTextReply) {
+    option (google.api.http) = {
+      delete: "/api/v1/texts/{id}"
+    };
+  }
+  // 获取每日推荐文本
+  rpc GetDailyText(GetDailyTextRequest) returns (GetDailyTextReply) {
+    option (google.api.http) = {
+      get: "/api/v1/texts/daily"
+    };
+  }
+}
+
+message Text {
+  int64 id = 1;
+  string content = 2;
+  string difficulty = 3;
+  repeated string tags = 4;
+  bool is_active = 5;
+  string created_at = 6;
+  string updated_at = 7;
+}
+
+message ListTextsRequest {
+  string difficulty = 1;
+  string tag = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message ListTextsReply {
+  repeated Text texts = 1;
+  int64 total = 2;
+}
+
+message GetTextRequest {
+  int64 id = 1;
+}
+
+message GetTextReply {
+  Text text = 1;
+}
+
+message CreateTextRequest {
+  string content = 1;
+  string difficulty = 2;
+  repeated string tags = 3;
+}
+
+message CreateTextReply {
+  Text text = 1;
+}
+
+message UpdateTextRequest {
+  int64 id = 1;
+  string content = 2;
+  string difficulty = 3;
+  repeated string tags = 4;
+  bool is_active = 5;
+}
+
+message UpdateTextReply {
+  Text text = 1;
+}
+
+message DeleteTextRequest {
+  int64 id = 1;
+}
+
+message DeleteTextReply {}
+
+message GetDailyTextRequest {
+  string difficulty = 1;
+}
+
+message GetDailyTextReply {
+  Text text = 1;
+}

@@ -1,0 +1,10 @@
+bootstrap:
+  server:
+    addr: "0.0.0.0:8000"
+    timeout: 30
+  data:
+    driver: postgres
+    source: "host=localhost port=5432 user=postgres password=postgres dbname=typemaster sslmode=disable"
+  auth:
+    jwt_secret: "typemaster-secret-key-change-in-production-2026"
+    expire_hours: 24

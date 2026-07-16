@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TypeMaster - English Typing Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700;800&display=swap');
+
+        * {
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f0f4ff 0%, #fef6f0 50%, #f0f9ff 100%);
+            min-height: 100vh;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Text display characters */
+        .char {
+            transition: background-color 0.1s ease, color 0.1s ease;
+            border-radius: 3px;
+            padding: 1px 1px;
+            position: relative;
+        }
+
+        .char.pending {
+            color: #9ca3af;
+        }
+
+        .char.correct {
+            color: #10b981;
+        }
+
+        .char.incorrect {
+            color: #ef4444;
+            background-color: rgba(239, 68, 68, 0.1);
+            text-decoration: underline wavy #ef4444;
+        }
+
+        .char.current {
+            background-color: #6366f1;
+            color: #ffffff;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 50% { background-color: #6366f1; }
+            51%, 100% { background-color: #818cf8; }
+        }
+
+        /* Caret cursor */
+        .caret {
+            display: inline-block;
+            width: 2px;
+            height: 1.4em;
+            background-color: #6366f1;
+            margin-left: -1px;
+            margin-right: -1px;
+            vertical-align: middle;
+            border-radius: 1px;
+            animation: caretBlink 1s infinite;
+            position: relative;
+            top: 2px;
+        }
+
+        @keyframes caretBlink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0.3; }
+        }
+
+        /* Stat card hover effect */
+        .stat-card {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(99, 102, 241, 0.12);
+        }
+
+        /* Difficulty button styles */
+        .diff-btn {
+            transition: all 0.2s ease;
+        }
+
+        .diff-btn.active {
+            transform: scale(1.05);
+        }
+
+        /* Result modal animation */
+        .modal-enter {
+            animation: modalEnter 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        @keyframes modalEnter {
+            0% { opacity: 0; transform: scale(0.8) translateY(40px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        /* Progress bar */
+        .progress-bar {
+            transition: width 0.15s ease;
+        }
+
+        /* Focus ring for text area */
+        .text-area {
+            transition: box-shadow 0.3s ease;
+        }
+
+        .text-area.focused {
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15), 0 12px 40px rgba(0, 0, 0, 0.06);
+        }
+
+        /* Ripple effect on correct typing */
+        .ripple {
+            animation: ripplePulse 0.3s ease;
+        }
+
+        @keyframes ripplePulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+            100% { transform: scale(1); }
+        }
+
+        /* Smooth scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #c7d2fe;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a5b4fc;
+        }
+
+        /* Hide input */
+        .hidden-input {
+            position: absolute;
+            opacity: 0;
+            width: 1px;
+            height: 1px;
+            pointer-events: none;
+        }
+
+        /* Badge animations */
+        .badge-enter {
+            animation: badgeEnter 0.3s ease;
+        }
+
+        @keyframes badgeEnter {
+            0% { opacity: 0; transform: translateX(-10px); }
+            100% { opacity: 1; transform: translateX(0); }
+        }
+
+        /* Number counter animation */
+        .counter {
+            transition: color 0.2s ease;
+        }
+
+        .counter.pulse {
+            animation: counterPulse 0.3s ease;
+        }
+
+        @keyframes counterPulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-4 md:p-8">
+
+    <!-- Hidden input for capturing keystrokes -->
+    <input type="text" id="hiddenInput" class="hidden-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+
+    <div class="w-full max-w-4xl">
+
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <div class="inline-flex items-center gap-2 mb-3">
+                <div class="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-200">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12"/>
+                    </svg>
+                </div>
+                <h1 class="text-3xl md:text-4xl font-extrabold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
+                    TypeMaster
+                </h1>
+            </div>
+            <p class="text-gray-500 text-sm md:text-base">Sharpen your typing skills - one keystroke at a time</p>
+        </header>
+
+        <!-- Stats Bar -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+            <div class="stat-card bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+                <div class="flex items-center gap-2 mb-1">
+                    <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <span class="text-xs font-semibold text-gray-400 uppercase tracking-wide">WPM</span>
+                </div>
+                <div class="flex items-baseline gap-1">
+                    <span id="wpmValue" class="text-3xl font-bold text-gray-800 mono counter">0</span>
+                    <span class="text-xs text-gray-400">w/m</span>
+                </div>
+            </div>
+
+            <div class="stat-card bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+                <div class="flex items-center gap-2 mb-1">
+                    <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <span class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Accuracy</span>
+                </div>
+                <div class="flex items-baseline gap-1">
+                    <span id="accuracyValue" class="text-3xl font-bold text-gray-800 mono counter">100</span>
+                    <span class="text-xs text-gray-400">%</span>
+                </div>
+            </div>
+
+            <div class="stat-card bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+                <div class="flex items-center gap-2 mb-1">
+                    <svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <span class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Time</span>
+                </div>
+                <div class="flex items-baseline gap-1">
+                    <span id="timeValue" class="text-3xl font-bold text-gray-800 mono counter">0.0</span>
+                    <span class="text-xs text-gray-400">sec</span>
+                </div>
+            </div>
+
+            <div class="stat-card bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+                <div class="flex items-center gap-2 mb-1">
+                    <svg class="w-4 h-4 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
+                    </svg>
+                    <span class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Errors</span>
+                </div>
+                <div class="flex items-baseline gap-1">
+                    <span id="errorValue" class="text-3xl font-bold text-gray-800 mono counter">0</span>
+                    <span class="text-xs text-gray-400">chars</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="mb-4">
+            <div class="flex justify-between items-center mb-1.5">
+                <span class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Progress</span>
+                <span id="progressLabel" class="text-xs font-semibold text-indigo-500">0%</span>
+            </div>
+            <div class="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
+                <div id="progressBar" class="progress-bar h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- Difficulty Selector -->
+        <div class="flex items-center justify-center gap-3 mb-6 flex-wrap">
+            <span class="text-sm font-semibold text-gray-500 mr-1">Difficulty:</span>
+            <button class="diff-btn active px-5 py-2 rounded-xl text-sm font-semibold bg-emerald-500 text-white shadow-md shadow-emerald-200" data-difficulty="easy">
+                Easy
+            </button>
+            <button class="diff-btn px-5 py-2 rounded-xl text-sm font-semibold bg-white text-gray-600 border border-gray-200 hover:border-indigo-300 hover:text-indigo-500" data-difficulty="medium">
+                Medium
+            </button>
+            <button class="diff-btn px-5 py-2 rounded-xl text-sm font-semibold bg-white text-gray-600 border border-gray-200 hover:border-indigo-300 hover:text-indigo-500" data-difficulty="hard">
+                Hard
+            </button>
+        </div>
+
+        <!-- Text Display Area -->
+        <div id="textArea" class="text-area bg-white rounded-3xl p-6 md:p-10 shadow-lg shadow-gray-100 border border-gray-100 mb-6 cursor-text relative select-none" tabindex="0">
+            <div id="textContent" class="mono text-xl md:text-2xl leading-relaxed tracking-wide break-words min-h-[140px]">
+                <!-- Characters will be rendered here -->
+            </div>
+
+            <!-- Click to start overlay -->
+            <div id="startOverlay" class="absolute inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm rounded-3xl">
+                <div class="text-center">
+                    <div class="w-16 h-16 mx-auto mb-3 bg-indigo-50 rounded-full flex items-center justify-center">
+                        <svg class="w-8 h-8 text-indigo-500 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m-9 6a3 3 0 013 3m-9-3a3 3 0 013-3m0 0a3 3 0 100 6m0-6a3 3 0 110 6m0 9V5.25"/>
+                        </svg>
+                    </div>
+                    <p class="text-gray-600 font-semibold">Click here or start typing</p>
+                    <p class="text-gray-400 text-sm mt-1">Press any key to begin</p>
+                </div>
+            </div>
+
+            <!-- Pause overlay -->
+            <div id="pauseOverlay" class="hidden absolute inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm rounded-3xl">
+                <div class="text-center">
+                    <div class="w-16 h-16 mx-auto mb-3 bg-amber-50 rounded-full flex items-center justify-center">
+                        <svg class="w-8 h-8 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25v13.5m-7.5-13.5v13.5"/>
+                        </svg>
+                    </div>
+                    <p class="text-gray-600 font-semibold">Paused</p>
+                    <p class="text-gray-400 text-sm mt-1">Click to resume</p>
+                </div>
+            </div>
+
+            <!-- Complete overlay -->
+            <div id="completeOverlay" class="hidden absolute inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm rounded-3xl">
+                <div class="text-center">
+                    <div class="w-16 h-16 mx-auto mb-3 bg-emerald-50 rounded-full flex items-center justify-center">
+                        <svg class="w-8 h-8 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/>
+                        </svg>
+                    </div>
+                    <p class="text-gray-600 font-semibold">Complete!</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="flex items-center justify-center gap-3 flex-wrap">
+            <button id="restartBtn" class="flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold bg-indigo-500 text-white shadow-md shadow-indigo-200 hover:bg-indigo-600 transition-all hover:scale-105 active:scale-95">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
+                </svg>
+                Restart
+            </button>
+            <button id="pauseBtn" class="flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold bg-white text-gray-600 border border-gray-200 hover:border-amber-300 hover:text-amber-500 transition-all">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25v13.5m-7.5-13.5v13.5"/>
+                </svg>
+                Pause
+            </button>
+            <button id="newTextBtn" class="flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold bg-white text-gray-600 border border-gray-200 hover:border-indigo-300 hover:text-indigo-500 transition-all">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
+                </svg>
+                New Text
+            </button>
+        </div>
+
+        <!-- Footer -->
+        <footer class="text-center mt-8 text-xs text-gray-400">
+            <p>Press <kbd class="px-2 py-0.5 bg-gray-100 rounded text-gray-500 font-mono">Esc</kbd> to restart &middot;
+            <kbd class="px-2 py-0.5 bg-gray-100 rounded text-gray-500 font-mono">Backspace</kbd> to undo</p>
+        </footer>
+    </div>
+
+    <!-- Results Modal -->
+    <div id="resultModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/30 backdrop-blur-sm">
+        <div class="modal-enter bg-white rounded-3xl shadow-2xl max-w-lg w-full p-8 relative overflow-hidden">
+
+            <!-- Decorative gradient -->
+            <div class="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500"></div>
+
+            <!-- Close button -->
+            <button id="closeModalBtn" class="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+
+            <!-- Trophy icon -->
+            <div class="text-center mb-2">
+                <div id="resultIcon" class="w-20 h-20 mx-auto rounded-full flex items-center justify-center mb-3">
+                    <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 18.75h-9m9 0a3 3 0 013 3h-15a3 3 0 013-3m9 0v-3.375c0-.621.503-1.125 1.125-1.125h.871M7.5 18.75v-3.375c0-.621-.503-1.125-1.125-1.125H5.504M7.5 15V12m0 0a3 3 0 013-3h3a3 3 0 013 3v3m-9 0V8.25c0-.621-.503-1.125-1.125-1.125H3.375a1.125 1.125 0 00-1.125 1.125V12m0 0v6.75m0-6.75h16.5"/>
+                    </svg>
+                </div>
+                <h2 id="resultTitle" class="text-2xl font-extrabold text-gray-800">Excellent!</h2>
+                <p id="resultSubtitle" class="text-sm text-gray-400 mt-1">You're on fire!</p>
+            </div>
+
+            <!-- Stats Grid -->
+            <div class="grid grid-cols-2 gap-3 my-6">
+                <div class="bg-indigo-50 rounded-2xl p-4 text-center">
+                    <div class="text-xs font-semibold text-indigo-400 uppercase tracking-wide mb-1">WPM</div>
+                    <div id="modalWpm" class="text-3xl font-extrabold text-indigo-600 mono">0</div>
+                </div>
+                <div class="bg-emerald-50 rounded-2xl p-4 text-center">
+                    <div class="text-xs font-semibold text-emerald-400 uppercase tracking-wide mb-1">Accuracy</div>
+                    <div id="modalAccuracy" class="text-3xl font-extrabold text-emerald-600 mono">0%</div>
+                </div>
+                <div class="bg-blue-50 rounded-2xl p-4 text-center">
+                    <div class="text-xs font-semibold text-blue-400 uppercase tracking-wide mb-1">Time</div>
+                    <div id="modalTime" class="text-3xl font-extrabold text-blue-600 mono">0s</div>
+                </div>
+                <div class="bg-red-50 rounded-2xl p-4 text-center">
+                    <div class="text-xs font-semibold text-red-400 uppercase tracking-wide mb-1">Errors</div>
+                    <div id="modalErrors" class="text-3xl font-extrabold text-red-500 mono">0</div>
+                </div>
+            </div>
+
+            <!-- Correct chars info -->
+            <div class="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3 mb-6">
+                <span class="text-sm text-gray-500">Correct Characters</span>
+                <span id="modalCorrectChars" class="text-sm font-bold text-gray-700 mono">0 / 0</span>
+            </div>
+
+            <!-- Action buttons -->
+            <div class="flex gap-3">
+                <button id="modalRestartBtn" class="flex-1 py-3 rounded-xl text-sm font-semibold bg-indigo-500 text-white hover:bg-indigo-600 transition shadow-md shadow-indigo-200">
+                    Try Again
+                </button>
+                <button id="modalNewTextBtn" class="flex-1 py-3 rounded-xl text-sm font-semibold bg-white text-gray-600 border border-gray-200 hover:border-indigo-300 hover:text-indigo-500 transition">
+                    New Text
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // Text Database
+        // ============================================
+        const TEXTS = {
+            easy: [
+                "The sun rises in the east and sets in the west.",
+                "A quick brown fox jumps over the lazy dog.",
+                "She sells seashells by the seashore every day.",
+                "Time flies when you are having fun with friends.",
+                "The cat sat on the mat and looked at the sky.",
+                "I love to read books in the park on sunny days.",
+                "The red car drove fast down the long open road.",
+                "Birds sing in the morning when the sun comes up.",
+                "He went to the store to buy some fresh bread.",
+                "The water in the lake was calm and very blue."
+            ],
+            medium: [
+                "Technology has transformed the way we communicate, work, and live our daily lives in ways we never imagined possible.",
+                "The library was a quiet sanctuary where students could focus on their studies without any distractions from the outside world.",
+                "Climate change is one of the most pressing issues of our time, requiring immediate action from governments and individuals alike.",
+                "She decided to pursue a career in medicine after volunteering at the local hospital during her summer break last year.",
+                "The ancient Romans built an extensive network of roads that connected their vast empire and facilitated trade across continents.",
+                "Learning a new language opens doors to different cultures, perspectives, and opportunities that enrich your personal and professional life.",
+                "The chef carefully prepared the signature dish, ensuring that every ingredient was fresh and every flavor was perfectly balanced.",
+                "Innovation often comes from unexpected places, and the best ideas sometimes emerge when people from different fields collaborate.",
+                "The marathon runner trained for months, waking up before dawn every day to run through the quiet streets of her neighborhood.",
+                "Space exploration has led to numerous technological advances that benefit everyday life, from GPS navigation to water purification."
+            ],
+            hard: [
+                "The quantum mechanics revolution fundamentally altered our understanding of atomic and subatomic phenomena, introducing concepts like wave-particle duality, Heisenberg's uncertainty principle, and Schrodinger's wave equation.",
+                "In 1859, Charles Darwin published 'On the Origin of Species,' proposing that species evolve through natural selection, a process where organisms better adapted to their environment tend to survive and produce more offspring, fundamentally changing biology.",
+                "The implementation of distributed ledger technology (DLT), commonly known as blockchain, utilizes cryptographic hashing, consensus mechanisms, and peer-to-peer networking to create immutable, transparent, and decentralized transaction records.",
+                "Machine learning algorithms, particularly deep neural networks with architectures like CNNs, RNNs, and Transformers, have achieved superhuman performance on tasks including image classification, natural language processing, and strategic game playing.",
+                "The Renaissance (14th-17th century) was a period of unprecedented cultural, artistic, political, and scientific rebirth in Europe, marked by the works of Leonardo da Vinci (1452-1519), Michelangelo (1475-1564), and Galileo Galilei (1564-1642).",
+                "The human cardiovascular system consists of the heart, blood vessels, and approximately 5 liters of blood, circulating oxygen, nutrients, hormones, and cellular waste products throughout the body's 37.2 trillion cells.",
+                "The Treaty of Versailles, signed on June 28, 1919, officially ended World War I; however, its harsh reparations (132 billion gold marks) and territorial concessions are widely considered contributing factors to World War II.",
+                "Object-oriented programming (OOP) paradigms - encapsulation, inheritance, polymorphism, and abstraction - enable developers to create modular, reusable, and maintainable software systems using classes, objects, and interfaces.",
+                "Photosynthesis converts 6CO2 + 6H2O + light energy into C6H12O6 + 6O2, a process occurring in the chloroplasts of plant cells via two stages: the light-dependent reactions (thylakoid membrane) and the Calvin cycle (stroma).",
+                "The Mariana Trench, located in the western Pacific Ocean, reaches a maximum-known depth of 10,994 meters (36,070 ft) at the Challenger Deep, where the pressure is 1,086 bars (15,750 psi) - over 1,000 times standard atmospheric pressure."
+            ]
+        };
+
+        // ============================================
+        // Game State
+        // ============================================
+        const state = {
+            difficulty: 'easy',
+            currentText: '',
+            charSpans: [],
+            currentIndex: 0,
+            startTime: null,
+            endTime: null,
+            timerInterval: null,
+            wpmInterval: null,
+            isPlaying: false,
+            isPaused: false,
+            isComplete: false,
+            correctCount: 0,
+            errorCount: 0,
+            totalKeystrokes: 0,
+            errorPositions: new Set(),
+            pausedDuration: 0,
+            pauseStartTime: null
+        };
+
+        // ============================================
+        // DOM Elements
+        // ============================================
+        const textContent = document.getElementById('textContent');
+        const textArea = document.getElementById('textArea');
+        const hiddenInput = document.getElementById('hiddenInput');
+        const startOverlay = document.getElementById('startOverlay');
+        const pauseOverlay = document.getElementById('pauseOverlay');
+        const completeOverlay = document.getElementById('completeOverlay');
+        const resultModal = document.getElementById('resultModal');
+
+        const wpmValue = document.getElementById('wpmValue');
+        const accuracyValue = document.getElementById('accuracyValue');
+        const timeValue = document.getElementById('timeValue');
+        const errorValue = document.getElementById('errorValue');
+        const progressBar = document.getElementById('progressBar');
+        const progressLabel = document.getElementById('progressLabel');
+
+        const restartBtn = document.getElementById('restartBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const newTextBtn = document.getElementById('newTextBtn');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+        const modalRestartBtn = document.getElementById('modalRestartBtn');
+        const modalNewTextBtn = document.getElementById('modalNewTextBtn');
+
+        // ============================================
+        // Initialize
+        // ============================================
+        function init() {
+            selectNewText();
+            renderText();
+            attachEventListeners();
+        }
+
+        function selectNewText() {
+            const texts = TEXTS[state.difficulty];
+            let newText;
+            do {
+                newText = texts[Math.floor(Math.random() * texts.length)];
+            } while (newText === state.currentText && texts.length > 1);
+            state.currentText = newText;
+        }
+
+        function renderText() {
+            textContent.innerHTML = '';
+            state.charSpans = [];
+            state.currentText.split('').forEach((char, i) => {
+                const span = document.createElement('span');
+                span.className = 'char pending';
+                span.textContent = char === ' ' ? '\u00A0' : char;
+                textContent.appendChild(span);
+                state.charSpans.push(span);
+            });
+        }
+
+        function resetState() {
+            state.currentIndex = 0;
+            state.startTime = null;
+            state.endTime = null;
+            state.isPlaying = false;
+            state.isPaused = false;
+            state.isComplete = false;
+            state.correctCount = 0;
+            state.errorCount = 0;
+            state.totalKeystrokes = 0;
+            state.errorPositions = new Set();
+            state.pausedDuration = 0;
+            state.pauseStartTime = null;
+
+            if (state.timerInterval) clearInterval(state.timerInterval);
+            if (state.wpmInterval) clearInterval(state.wpmInterval);
+
+            wpmValue.textContent = '0';
+            accuracyValue.textContent = '100';
+            timeValue.textContent = '0.0';
+            errorValue.textContent = '0';
+            progressBar.style.width = '0%';
+            progressLabel.textContent = '0%';
+
+            pauseBtn.innerHTML = `
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25v13.5m-7.5-13.5v13.5"/>
+                </svg>
+                Pause
+            `;
+
+            startOverlay.classList.remove('hidden');
+            pauseOverlay.classList.add('hidden');
+            completeOverlay.classList.add('hidden');
+            textArea.classList.remove('focused');
+        }
+
+        function startGame() {
+            if (state.isPlaying || state.isComplete) return;
+
+            state.isPlaying = true;
+            state.startTime = Date.now();
+            startOverlay.classList.add('hidden');
+            textArea.classList.add('focused');
+
+            // Start timer
+            state.timerInterval = setInterval(updateTimer, 100);
+            // Start WPM update
+            state.wpmInterval = setInterval(updateWPM, 500);
+        }
+
+        function pauseGame() {
+            if (!state.isPlaying || state.isComplete) return;
+
+            state.isPaused = true;
+            state.isPlaying = false;
+            state.pauseStartTime = Date.now();
+
+            if (state.timerInterval) clearInterval(state.timerInterval);
+            if (state.wpmInterval) clearInterval(state.wpmInterval);
+
+            pauseOverlay.classList.remove('hidden');
+            textArea.classList.remove('focused');
+
+            pauseBtn.innerHTML = `
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z"/>
+                </svg>
+                Resume
+            `;
+        }
+
+        function resumeGame() {
+            if (state.isPlaying || state.isComplete) return;
+
+            state.isPaused = false;
+            state.isPlaying = true;
+            state.pausedDuration += Date.now() - state.pauseStartTime;
+
+            pauseOverlay.classList.add('hidden');
+            textArea.classList.add('focused');
+
+            state.timerInterval = setInterval(updateTimer, 100);
+            state.wpmInterval = setInterval(updateWPM, 500);
+
+            pauseBtn.innerHTML = `
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25v13.5m-7.5-13.5v13.5"/>
+                </svg>
+                Pause
+            `;
+
+            hiddenInput.focus();
+        }
+
+        function completeGame() {
+            state.isPlaying = false;
+            state.isComplete = true;
+            state.endTime = Date.now();
+
+            if (state.timerInterval) clearInterval(state.timerInterval);
+            if (state.wpmInterval) clearInterval(state.wpmInterval);
+
+            // Remove current character highlight
+            if (state.charSpans[state.currentIndex]) {
+                state.charSpans[state.currentIndex].classList.remove('current');
+            }
+
+            completeOverlay.classList.remove('hidden');
+            textArea.classList.remove('focused');
+
+            // Show results after a brief delay
+            setTimeout(showResults, 800);
+        }
+
+        function showResults() {
+            const elapsed = getElapsedTime();
+            const wpm = calculateWPM();
+            const accuracy = calculateAccuracy();
+
+            // Set values
+            document.getElementById('modalWpm').textContent = wpm;
+            document.getElementById('modalAccuracy').textContent = accuracy + '%';
+            document.getElementById('modalTime').textContent = elapsed.toFixed(1) + 's';
+            document.getElementById('modalErrors').textContent = state.errorCount;
+            document.getElementById('modalCorrectChars').textContent = `${state.correctCount} / ${state.currentText.length}`;
+
+            // Set result message based on WPM
+            const resultIcon = document.getElementById('resultIcon');
+            const resultTitle = document.getElementById('resultTitle');
+            const resultSubtitle = document.getElementById('resultSubtitle');
+
+            if (wpm >= 80) {
+                resultIcon.className = 'w-20 h-20 mx-auto rounded-full flex items-center justify-center mb-3 bg-gradient-to-br from-amber-400 to-orange-500';
+                resultIcon.querySelector('svg').className = 'w-10 h-10 text-white';
+                resultTitle.textContent = 'Legendary!';
+                resultSubtitle.textContent = 'You type like a machine! Unbelievable speed!';
+            } else if (wpm >= 60) {
+                resultIcon.className = 'w-20 h-20 mx-auto rounded-full flex items-center justify-center mb-3 bg-gradient-to-br from-indigo-500 to-purple-600';
+                resultIcon.querySelector('svg').className = 'w-10 h-10 text-white';
+                resultTitle.textContent = 'Excellent!';
+                resultSubtitle.textContent = 'Impressive speed and precision!';
+            } else if (wpm >= 40) {
+                resultIcon.className = 'w-20 h-20 mx-auto rounded-full flex items-center justify-center mb-3 bg-gradient-to-br from-emerald-400 to-teal-500';
+                resultIcon.querySelector('svg').className = 'w-10 h-10 text-white';
+                resultTitle.textContent = 'Great Job!';
+                resultSubtitle.textContent = 'Solid typing skills! Keep it up!';
+            } else if (wpm >= 20) {
+                resultIcon.className = 'w-20 h-20 mx-auto rounded-full flex items-center justify-center mb-3 bg-gradient-to-br from-blue-400 to-cyan-500';
+                resultIcon.querySelector('svg').className = 'w-10 h-10 text-white';
+                resultTitle.textContent = 'Good Effort!';
+                resultSubtitle.textContent = 'You are making good progress!';
+            } else {
+                resultIcon.className = 'w-20 h-20 mx-auto rounded-full flex items-center justify-center mb-3 bg-gradient-to-br from-gray-400 to-gray-500';
+                resultIcon.querySelector('svg').className = 'w-10 h-10 text-white';
+                resultTitle.textContent = 'Keep Practicing!';
+                resultSubtitle.textContent = 'Practice makes perfect! Try again!';
+            }
+
+            resultModal.classList.remove('hidden');
+        }
+
+        // ============================================
+        // Input Handling
+        // ============================================
+        function handleKeydown(e) {
+            // Esc to restart
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                restart();
+                return;
+            }
+
+            // Don't process if complete
+            if (state.isComplete) return;
+
+            // Don't process if not playing and not about to start
+            if (!state.isPlaying && !state.isPaused) {
+                // Start game on any printable key
+                if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                    startGame();
+                } else {
+                    return;
+                }
+            }
+
+            // Don't process if paused
+            if (state.isPaused) return;
+
+            // Backspace
+            if (e.key === 'Backspace') {
+                e.preventDefault();
+                handleBackspace();
+                return;
+            }
+
+            // Only process printable characters
+            if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
+
+            e.preventDefault();
+            handleCharacter(e.key);
+        }
+
+        function handleCharacter(char) {
+            if (state.currentIndex >= state.currentText.length) return;
+
+            const expectedChar = state.currentText[state.currentIndex];
+            const span = state.charSpans[state.currentIndex];
+
+            // Remove current highlight from previous char
+            if (state.currentIndex > 0) {
+                state.charSpans[state.currentIndex - 1].classList.remove('current');
+            }
+
+            state.totalKeystrokes++;
+
+            if (char === expectedChar) {
+                span.classList.remove('pending', 'incorrect');
+                span.classList.add('correct');
+
+                // If this position was previously an error, don't double-count
+                if (!state.errorPositions.has(state.currentIndex)) {
+                    state.correctCount++;
+                }
+            } else {
+                span.classList.remove('pending', 'correct');
+                span.classList.add('incorrect');
+
+                if (!state.errorPositions.has(state.currentIndex)) {
+                    state.errorCount++;
+                    state.errorPositions.add(state.currentIndex);
+                }
+            }
+
+            state.currentIndex++;
+
+            // Highlight next character
+            if (state.currentIndex < state.currentText.length) {
+                state.charSpans[state.currentIndex].classList.add('current');
+            } else {
+                // All characters typed
+                completeGame();
+            }
+
+            // Update displays
+            updateStats();
+            updateProgress();
+
+            // Pulse animation on WPM counter
+            wpmValue.classList.add('pulse');
+            setTimeout(() => wpmValue.classList.remove('pulse'), 300);
+        }
+
+        function handleBackspace() {
+            if (state.currentIndex === 0) return;
+
+            // Remove current highlight
+            if (state.currentIndex < state.currentText.length) {
+                state.charSpans[state.currentIndex].classList.remove('current');
+            }
+
+            state.currentIndex--;
+
+            const span = state.charSpans[state.currentIndex];
+
+            // If this was an error, decrement error count
+            if (state.errorPositions.has(state.currentIndex)) {
+                state.errorPositions.delete(state.currentIndex);
+                // Recount errors
+                state.errorCount = state.errorPositions.size;
+            } else {
+                if (state.correctCount > 0) state.correctCount--;
+            }
+
+            state.totalKeystrokes = Math.max(0, state.totalKeystrokes - 1);
+
+            span.classList.remove('correct', 'incorrect');
+            span.classList.add('pending', 'current');
+
+            updateStats();
+            updateProgress();
+        }
+
+        // ============================================
+        // Stats Calculations
+        // ============================================
+        function getElapsedTime() {
+            if (!state.startTime) return 0;
+            if (state.endTime) {
+                return (state.endTime - state.startTime - state.pausedDuration) / 1000;
+            }
+            if (state.isPaused && state.pauseStartTime) {
+                return (state.pauseStartTime - state.startTime - state.pausedDuration) / 1000;
+            }
+            return (Date.now() - state.startTime - state.pausedDuration) / 1000;
+        }
+
+        function calculateWPM() {
+            const elapsed = getElapsedTime();
+            if (elapsed === 0) return 0;
+            const wordsTyped = state.currentIndex / 5; // Standard: 5 chars = 1 word
+            return Math.round(wordsTyped / (elapsed / 60));
+        }
+
+        function calculateAccuracy() {
+            if (state.totalKeystrokes === 0) return 100;
+            return Math.round((state.correctCount / state.totalKeystrokes) * 100);
+        }
+
+        function updateStats() {
+            errorValue.textContent = state.errorCount;
+            accuracyValue.textContent = calculateAccuracy();
+        }
+
+        function updateTimer() {
+            const elapsed = getElapsedTime();
+            timeValue.textContent = elapsed.toFixed(1);
+        }
+
+        function updateWPM() {
+            wpmValue.textContent = calculateWPM();
+        }
+
+        function updateProgress() {
+            const progress = (state.currentIndex / state.currentText.length) * 100;
+            progressBar.style.width = progress + '%';
+            progressLabel.textContent = Math.round(progress) + '%';
+        }
+
+        // ============================================
+        // Actions
+        // ============================================
+        function restart() {
+            resetState();
+            renderText();
+            resultModal.classList.add('hidden');
+            hiddenInput.focus();
+        }
+
+        function newGame() {
+            selectNewText();
+            resetState();
+            renderText();
+            resultModal.classList.add('hidden');
+            hiddenInput.focus();
+        }
+
+        function changeDifficulty(difficulty) {
+            state.difficulty = difficulty;
+
+            // Update button styles
+            document.querySelectorAll('.diff-btn').forEach(btn => {
+                if (btn.dataset.difficulty === difficulty) {
+                    btn.classList.remove('bg-white', 'text-gray-600', 'border', 'border-gray-200');
+                    btn.classList.add('active');
+
+                    const colors = {
+                        easy: ['bg-emerald-500', 'text-white', 'shadow-md', 'shadow-emerald-200'],
+                        medium: ['bg-amber-500', 'text-white', 'shadow-md', 'shadow-amber-200'],
+                        hard: ['bg-rose-500', 'text-white', 'shadow-md', 'shadow-rose-200']
+                    };
+                    colors[difficulty].forEach(c => btn.classList.add(c));
+                } else {
+                    btn.classList.remove('active', 'bg-emerald-500', 'bg-amber-500', 'bg-rose-500',
+                        'text-white', 'shadow-md', 'shadow-emerald-200', 'shadow-amber-200', 'shadow-rose-200');
+                    btn.classList.add('bg-white', 'text-gray-600', 'border', 'border-gray-200');
+                }
+            });
+
+            newGame();
+        }
+
+        // ============================================
+        // Event Listeners
+        // ============================================
+        function attachEventListeners() {
+            // Keyboard input
+            document.addEventListener('keydown', handleKeydown);
+
+            // Click on text area to focus
+            textArea.addEventListener('click', () => {
+                hiddenInput.focus();
+                if (state.isPaused) {
+                    resumeGame();
+                }
+            });
+
+            // Difficulty buttons
+            document.querySelectorAll('.diff-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    changeDifficulty(btn.dataset.difficulty);
+                });
+            });
+
+            // Control buttons
+            restartBtn.addEventListener('click', restart);
+            newTextBtn.addEventListener('click', newGame);
+
+            pauseBtn.addEventListener('click', () => {
+                if (state.isPaused) {
+                    resumeGame();
+                } else if (state.isPlaying) {
+                    pauseGame();
+                }
+            });
+
+            // Modal buttons
+            closeModalBtn.addEventListener('click', () => {
+                resultModal.classList.add('hidden');
+            });
+
+            modalRestartBtn.addEventListener('click', () => {
+                resultModal.classList.add('hidden');
+                restart();
+            });
+
+            modalNewTextBtn.addEventListener('click', () => {
+                resultModal.classList.add('hidden');
+                newGame();
+            });
+
+            // Click outside modal to close
+            resultModal.addEventListener('click', (e) => {
+                if (e.target === resultModal) {
+                    resultModal.classList.add('hidden');
+                }
+            });
+
+            // Prevent context menu on text area
+            textArea.addEventListener('contextmenu', (e) => e.preventDefault());
+        }
+
+        // ============================================
+        // Start
+        // ============================================
+        init();
+    </script>
+</body>
+</html>
