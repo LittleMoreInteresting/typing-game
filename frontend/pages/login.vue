@@ -14,7 +14,6 @@
               <label class="block text-sm font-semibold text-gray-600 mb-2">Username</label>
               <el-input v-model="username" placeholder="Enter your username" size="large" />
             </div>
-            </div>
             <div class="mb-6">
               <label class="block text-sm font-semibold text-gray-600 mb-2">Password</label>
               <el-input v-model="password" type="password" placeholder="Enter your password" size="large" show-password />
