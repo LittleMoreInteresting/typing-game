@@ -1,5 +1,4 @@
-version: '3.8'
-
+name: typemaster
 services:
   postgres:
     image: postgres:15-alpine
@@ -40,3 +39,6 @@ services:
       - backend
     environment:
       - BACKEND_URL=http://backend:8000
+
+volumes:
+  pgdata:
