@@ -20,12 +20,12 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	TextService_ListTexts_FullMethodName     = "/api.typemaster.v1.TextService/ListTexts"
+	TextService_GetDailyText_FullMethodName  = "/api.typemaster.v1.TextService/GetDailyText"
+	TextService_GetRandomText_FullMethodName = "/api.typemaster.v1.TextService/GetRandomText"
 	TextService_GetText_FullMethodName       = "/api.typemaster.v1.TextService/GetText"
 	TextService_CreateText_FullMethodName    = "/api.typemaster.v1.TextService/CreateText"
 	TextService_UpdateText_FullMethodName    = "/api.typemaster.v1.TextService/UpdateText"
 	TextService_DeleteText_FullMethodName    = "/api.typemaster.v1.TextService/DeleteText"
-	TextService_GetDailyText_FullMethodName  = "/api.typemaster.v1.TextService/GetDailyText"
-	TextService_GetRandomText_FullMethodName = "/api.typemaster.v1.TextService/GetRandomText"
 )
 
 // TextServiceClient is the client API for TextService service.
@@ -36,6 +36,10 @@ const (
 type TextServiceClient interface {
 	// 获取文本列表
 	ListTexts(ctx context.Context, in *ListTextsRequest, opts ...grpc.CallOption) (*ListTextsReply, error)
+	// 获取每日推荐文本（静态路由，必须在 {id} 之前注册）
+	GetDailyText(ctx context.Context, in *GetDailyTextRequest, opts ...grpc.CallOption) (*GetDailyTextReply, error)
+	// 获取随机文本（静态路由，必须在 {id} 之前注册）
+	GetRandomText(ctx context.Context, in *GetRandomTextRequest, opts ...grpc.CallOption) (*GetRandomTextReply, error)
 	// 获取单个文本
 	GetText(ctx context.Context, in *GetTextRequest, opts ...grpc.CallOption) (*GetTextReply, error)
 	// 创建文本（管理员）
@@ -44,10 +48,6 @@ type TextServiceClient interface {
 	UpdateText(ctx context.Context, in *UpdateTextRequest, opts ...grpc.CallOption) (*UpdateTextReply, error)
 	// 删除文本（管理员）
 	DeleteText(ctx context.Context, in *DeleteTextRequest, opts ...grpc.CallOption) (*DeleteTextReply, error)
-	// 获取每日推荐文本
-	GetDailyText(ctx context.Context, in *GetDailyTextRequest, opts ...grpc.CallOption) (*GetDailyTextReply, error)
-	// 获取随机文本
-	GetRandomText(ctx context.Context, in *GetRandomTextRequest, opts ...grpc.CallOption) (*GetRandomTextReply, error)
 }
 
 type textServiceClient struct {
@@ -62,6 +62,26 @@ func (c *textServiceClient) ListTexts(ctx context.Context, in *ListTextsRequest,
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListTextsReply)
 	err := c.cc.Invoke(ctx, TextService_ListTexts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *textServiceClient) GetDailyText(ctx context.Context, in *GetDailyTextRequest, opts ...grpc.CallOption) (*GetDailyTextReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetDailyTextReply)
+	err := c.cc.Invoke(ctx, TextService_GetDailyText_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *textServiceClient) GetRandomText(ctx context.Context, in *GetRandomTextRequest, opts ...grpc.CallOption) (*GetRandomTextReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetRandomTextReply)
+	err := c.cc.Invoke(ctx, TextService_GetRandomText_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -108,26 +128,6 @@ func (c *textServiceClient) DeleteText(ctx context.Context, in *DeleteTextReques
 	return out, nil
 }
 
-func (c *textServiceClient) GetDailyText(ctx context.Context, in *GetDailyTextRequest, opts ...grpc.CallOption) (*GetDailyTextReply, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetDailyTextReply)
-	err := c.cc.Invoke(ctx, TextService_GetDailyText_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *textServiceClient) GetRandomText(ctx context.Context, in *GetRandomTextRequest, opts ...grpc.CallOption) (*GetRandomTextReply, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetRandomTextReply)
-	err := c.cc.Invoke(ctx, TextService_GetRandomText_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 // TextServiceServer is the server API for TextService service.
 // All implementations must embed UnimplementedTextServiceServer
 // for forward compatibility.
@@ -136,6 +136,10 @@ func (c *textServiceClient) GetRandomText(ctx context.Context, in *GetRandomText
 type TextServiceServer interface {
 	// 获取文本列表
 	ListTexts(context.Context, *ListTextsRequest) (*ListTextsReply, error)
+	// 获取每日推荐文本（静态路由，必须在 {id} 之前注册）
+	GetDailyText(context.Context, *GetDailyTextRequest) (*GetDailyTextReply, error)
+	// 获取随机文本（静态路由，必须在 {id} 之前注册）
+	GetRandomText(context.Context, *GetRandomTextRequest) (*GetRandomTextReply, error)
 	// 获取单个文本
 	GetText(context.Context, *GetTextRequest) (*GetTextReply, error)
 	// 创建文本（管理员）
@@ -144,10 +148,6 @@ type TextServiceServer interface {
 	UpdateText(context.Context, *UpdateTextRequest) (*UpdateTextReply, error)
 	// 删除文本（管理员）
 	DeleteText(context.Context, *DeleteTextRequest) (*DeleteTextReply, error)
-	// 获取每日推荐文本
-	GetDailyText(context.Context, *GetDailyTextRequest) (*GetDailyTextReply, error)
-	// 获取随机文本
-	GetRandomText(context.Context, *GetRandomTextRequest) (*GetRandomTextReply, error)
 	mustEmbedUnimplementedTextServiceServer()
 }
 
@@ -161,6 +161,12 @@ type UnimplementedTextServiceServer struct{}
 func (UnimplementedTextServiceServer) ListTexts(context.Context, *ListTextsRequest) (*ListTextsReply, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListTexts not implemented")
 }
+func (UnimplementedTextServiceServer) GetDailyText(context.Context, *GetDailyTextRequest) (*GetDailyTextReply, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetDailyText not implemented")
+}
+func (UnimplementedTextServiceServer) GetRandomText(context.Context, *GetRandomTextRequest) (*GetRandomTextReply, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetRandomText not implemented")
+}
 func (UnimplementedTextServiceServer) GetText(context.Context, *GetTextRequest) (*GetTextReply, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetText not implemented")
 }
@@ -172,12 +178,6 @@ func (UnimplementedTextServiceServer) UpdateText(context.Context, *UpdateTextReq
 }
 func (UnimplementedTextServiceServer) DeleteText(context.Context, *DeleteTextRequest) (*DeleteTextReply, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method DeleteText not implemented")
-}
-func (UnimplementedTextServiceServer) GetDailyText(context.Context, *GetDailyTextRequest) (*GetDailyTextReply, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method GetDailyText not implemented")
-}
-func (UnimplementedTextServiceServer) GetRandomText(context.Context, *GetRandomTextRequest) (*GetRandomTextReply, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method GetRandomText not implemented")
 }
 func (UnimplementedTextServiceServer) mustEmbedUnimplementedTextServiceServer() {}
 func (UnimplementedTextServiceServer) testEmbeddedByValue()                     {}
@@ -214,6 +214,42 @@ func _TextService_ListTexts_Handler(srv interface{}, ctx context.Context, dec fu
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(TextServiceServer).ListTexts(ctx, req.(*ListTextsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TextService_GetDailyText_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetDailyTextRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TextServiceServer).GetDailyText(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TextService_GetDailyText_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TextServiceServer).GetDailyText(ctx, req.(*GetDailyTextRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TextService_GetRandomText_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetRandomTextRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TextServiceServer).GetRandomText(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TextService_GetRandomText_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TextServiceServer).GetRandomText(ctx, req.(*GetRandomTextRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -290,42 +326,6 @@ func _TextService_DeleteText_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
-func _TextService_GetDailyText_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetDailyTextRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(TextServiceServer).GetDailyText(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: TextService_GetDailyText_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(TextServiceServer).GetDailyText(ctx, req.(*GetDailyTextRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _TextService_GetRandomText_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetRandomTextRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(TextServiceServer).GetRandomText(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: TextService_GetRandomText_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(TextServiceServer).GetRandomText(ctx, req.(*GetRandomTextRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 // TextService_ServiceDesc is the grpc.ServiceDesc for TextService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -336,6 +336,14 @@ var TextService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListTexts",
 			Handler:    _TextService_ListTexts_Handler,
+		},
+		{
+			MethodName: "GetDailyText",
+			Handler:    _TextService_GetDailyText_Handler,
+		},
+		{
+			MethodName: "GetRandomText",
+			Handler:    _TextService_GetRandomText_Handler,
 		},
 		{
 			MethodName: "GetText",
@@ -352,14 +360,6 @@ var TextService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteText",
 			Handler:    _TextService_DeleteText_Handler,
-		},
-		{
-			MethodName: "GetDailyText",
-			Handler:    _TextService_GetDailyText_Handler,
-		},
-		{
-			MethodName: "GetRandomText",
-			Handler:    _TextService_GetRandomText_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

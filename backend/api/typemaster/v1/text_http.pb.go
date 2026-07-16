@@ -32,9 +32,9 @@ type TextServiceHTTPServer interface {
 	CreateText(context.Context, *CreateTextRequest) (*CreateTextReply, error)
 	// DeleteText 删除文本（管理员）
 	DeleteText(context.Context, *DeleteTextRequest) (*DeleteTextReply, error)
-	// GetDailyText 获取每日推荐文本
+	// GetDailyText 获取每日推荐文本（静态路由，必须在 {id} 之前注册）
 	GetDailyText(context.Context, *GetDailyTextRequest) (*GetDailyTextReply, error)
-	// GetRandomText 获取随机文本
+	// GetRandomText 获取随机文本（静态路由，必须在 {id} 之前注册）
 	GetRandomText(context.Context, *GetRandomTextRequest) (*GetRandomTextReply, error)
 	// GetText 获取单个文本
 	GetText(context.Context, *GetTextRequest) (*GetTextReply, error)
@@ -47,12 +47,12 @@ type TextServiceHTTPServer interface {
 func RegisterTextServiceHTTPServer(s *http.Server, srv TextServiceHTTPServer) {
 	r := s.Route("/")
 	r.GET("/api/v1/texts", _TextService_ListTexts0_HTTP_Handler(srv))
+	r.GET("/api/v1/texts/daily", _TextService_GetDailyText0_HTTP_Handler(srv))
+	r.GET("/api/v1/texts/random", _TextService_GetRandomText0_HTTP_Handler(srv))
 	r.GET("/api/v1/texts/{id}", _TextService_GetText0_HTTP_Handler(srv))
 	r.POST("/api/v1/texts", _TextService_CreateText0_HTTP_Handler(srv))
 	r.PUT("/api/v1/texts/{id}", _TextService_UpdateText0_HTTP_Handler(srv))
 	r.DELETE("/api/v1/texts/{id}", _TextService_DeleteText0_HTTP_Handler(srv))
-	r.GET("/api/v1/texts/daily", _TextService_GetDailyText0_HTTP_Handler(srv))
-	r.GET("/api/v1/texts/random", _TextService_GetRandomText0_HTTP_Handler(srv))
 }
 
 func _TextService_ListTexts0_HTTP_Handler(srv TextServiceHTTPServer) func(ctx http.Context) error {
@@ -70,6 +70,44 @@ func _TextService_ListTexts0_HTTP_Handler(srv TextServiceHTTPServer) func(ctx ht
 			return err
 		}
 		reply := out.(*ListTextsReply)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _TextService_GetDailyText0_HTTP_Handler(srv TextServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetDailyTextRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationTextServiceGetDailyText)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetDailyText(ctx, req.(*GetDailyTextRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*GetDailyTextReply)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _TextService_GetRandomText0_HTTP_Handler(srv TextServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetRandomTextRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationTextServiceGetRandomText)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetRandomText(ctx, req.(*GetRandomTextRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*GetRandomTextReply)
 		return ctx.Result(200, reply)
 	}
 }
@@ -161,44 +199,6 @@ func _TextService_DeleteText0_HTTP_Handler(srv TextServiceHTTPServer) func(ctx h
 			return err
 		}
 		reply := out.(*DeleteTextReply)
-		return ctx.Result(200, reply)
-	}
-}
-
-func _TextService_GetDailyText0_HTTP_Handler(srv TextServiceHTTPServer) func(ctx http.Context) error {
-	return func(ctx http.Context) error {
-		var in GetDailyTextRequest
-		if err := ctx.BindQuery(&in); err != nil {
-			return err
-		}
-		http.SetOperation(ctx, OperationTextServiceGetDailyText)
-		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
-			return srv.GetDailyText(ctx, req.(*GetDailyTextRequest))
-		})
-		out, err := h(ctx, &in)
-		if err != nil {
-			return err
-		}
-		reply := out.(*GetDailyTextReply)
-		return ctx.Result(200, reply)
-	}
-}
-
-func _TextService_GetRandomText0_HTTP_Handler(srv TextServiceHTTPServer) func(ctx http.Context) error {
-	return func(ctx http.Context) error {
-		var in GetRandomTextRequest
-		if err := ctx.BindQuery(&in); err != nil {
-			return err
-		}
-		http.SetOperation(ctx, OperationTextServiceGetRandomText)
-		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
-			return srv.GetRandomText(ctx, req.(*GetRandomTextRequest))
-		})
-		out, err := h(ctx, &in)
-		if err != nil {
-			return err
-		}
-		reply := out.(*GetRandomTextReply)
 		return ctx.Result(200, reply)
 	}
 }

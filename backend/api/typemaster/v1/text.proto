@@ -14,6 +14,18 @@ service TextService {
       get: "/api/v1/texts"
     };
   }
+  // 获取每日推荐文本（静态路由，必须在 {id} 之前注册）
+  rpc GetDailyText(GetDailyTextRequest) returns (GetDailyTextReply) {
+    option (google.api.http) = {
+      get: "/api/v1/texts/daily"
+    };
+  }
+  // 获取随机文本（静态路由，必须在 {id} 之前注册）
+  rpc GetRandomText(GetRandomTextRequest) returns (GetRandomTextReply) {
+    option (google.api.http) = {
+      get: "/api/v1/texts/random"
+    };
+  }
   // 获取单个文本
   rpc GetText(GetTextRequest) returns (GetTextReply) {
     option (google.api.http) = {
@@ -38,18 +50,6 @@ service TextService {
   rpc DeleteText(DeleteTextRequest) returns (DeleteTextReply) {
     option (google.api.http) = {
       delete: "/api/v1/texts/{id}"
-    };
-  }
-  // 获取每日推荐文本
-  rpc GetDailyText(GetDailyTextRequest) returns (GetDailyTextReply) {
-    option (google.api.http) = {
-      get: "/api/v1/texts/daily"
-    };
-  }
-  // 获取随机文本
-  rpc GetRandomText(GetRandomTextRequest) returns (GetRandomTextReply) {
-    option (google.api.http) = {
-      get: "/api/v1/texts/random"
     };
   }
 }
