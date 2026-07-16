@@ -26,6 +26,7 @@ type TextRepo interface {
 	Update(ctx context.Context, text *Text) (*Text, error)
 	Delete(ctx context.Context, id int64) error
 	GetDaily(ctx context.Context, difficulty string, date time.Time) (*Text, error)
+	GetRandom(ctx context.Context, difficulty string) (*Text, error)
 }
 
 // TextUsecase is a text usecase.
@@ -82,4 +83,9 @@ func (uc *TextUsecase) Delete(ctx context.Context, id int64) error {
 // GetDaily returns the daily recommended text.
 func (uc *TextUsecase) GetDaily(ctx context.Context, difficulty string) (*Text, error) {
 	return uc.repo.GetDaily(ctx, difficulty, time.Now())
+}
+
+// GetRandom returns a random text.
+func (uc *TextUsecase) GetRandom(ctx context.Context, difficulty string) (*Text, error) {
+	return uc.repo.GetRandom(ctx, difficulty)
 }

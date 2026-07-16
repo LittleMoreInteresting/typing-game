@@ -1,27 +1,27 @@
+# Backend Dockerfile - Go Kratos multi-stage build
 FROM golang:1.25-alpine AS builder
 
-WORKDIR /app
+WORKDIR /build
 
-# Copy go.mod and go.sum first for better caching
+# Copy go mod files first for caching
 COPY go.mod go.sum ./
 RUN go mod download
 
 # Copy source code
 COPY . .
 
-# Build the server
-RUN CGO_ENABLED=0 GOOS=linux go build -o /app/bin/server ./cmd/server
+# Build the binary
+RUN CGO_ENABLED=0 GOOS=linux go build -o /app/server ./cmd/server
 
-# Runtime stage
-FROM alpine:latest
+# Final stage
+FROM alpine:3.20
 
-RUN apk --no-cache add ca-certificates tzdata
+RUN apk add --no-cache ca-certificates tzdata
 
 WORKDIR /app
 
-COPY --from=builder /app/bin/server /app/server
-COPY --from=builder /app/configs /app/configs
-COPY --from=builder /app/migrations /app/migrations
+COPY --from=builder /app/server /app/server
+COPY configs/ /app/configs/
 
 EXPOSE 8000
 

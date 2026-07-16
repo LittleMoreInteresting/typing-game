@@ -28,9 +28,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      - CONFIGS_PATH=configs/config.yaml
-    volumes:
-      - ./backend/configs:/app/configs
+      - DB_SOURCE=host=postgres port=5432 user=postgres password=postgres dbname=typemaster sslmode=disable
 
   frontend:
     build:
@@ -41,7 +39,4 @@ services:
     depends_on:
       - backend
     environment:
-      - NUXT_PUBLIC_API_BASE=http://localhost:8000/api/v1
-
-volumes:
-  pgdata:
+      - BACKEND_URL=http://backend:8000

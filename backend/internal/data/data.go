@@ -2,6 +2,7 @@ package data
 
 import (
 	"context"
+	"os"
 	"time"
 
 	"typemaster/internal/conf"
@@ -29,7 +30,11 @@ type Data struct {
 
 // NewData creates a new Data instance.
 func NewData(c *conf.Config, logger log.Logger) (*Data, func(), error) {
-	source := c.GetBootstrap().GetData().GetSource()
+	// Allow DB_SOURCE env var to override config (for Docker Compose)
+	source := os.Getenv("DB_SOURCE")
+	if source == "" {
+		source = c.GetBootstrap().GetData().GetSource()
+	}
 	db, err := gorm.Open(postgres.Open(source), &gorm.Config{
 		Logger: gormlogger.Default.LogMode(gormlogger.Warn),
 	})

@@ -33,13 +33,13 @@
               <th class="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wide">User</th>
               <th class="px-6 py-4 text-right text-xs font-semibold text-gray-400 uppercase tracking-wide">WPM</th>
               <th class="px-6 py-4 text-right text-xs font-semibold text-gray-400 uppercase tracking-wide hidden md:table-cell">Accuracy</th>
-              <th class="px-6 py-4 text-right text-xs font-semibold text-gray-400 uppercase tracking-wide hidden md:table-cell">Time</th>
+              <th class="px-6 py-4 text-right text-xs font-semibold text-gray-400 uppercase tracking-wide hidden md:table-cell">Games</th>
             </tr>
           </thead>
           <tbody>
             <tr
               v-for="entry in entries"
-              :key="entry.score_id"
+              :key="entry.user_id"
               class="border-b border-gray-50 hover:bg-gray-50/50 transition"
               :class="isCurrentUser(entry.user_id) ? 'bg-indigo-50/50' : ''"
             >
@@ -62,7 +62,7 @@
                 <span class="text-gray-600 mono">{{ entry.accuracy.toFixed(1) }}%</span>
               </td>
               <td class="px-6 py-4 text-right hidden md:table-cell">
-                <span class="text-gray-500 mono">{{ (entry.duration_ms / 1000).toFixed(1) }}s</span>
+                <span class="text-gray-500 mono">{{ entry.score_count }}</span>
               </td>
             </tr>
           </tbody>
@@ -101,8 +101,8 @@ async function fetchLeaderboard() {
   try {
     const params: Record<string, string> = {}
     if (selectedDifficulty.value) params.difficulty = selectedDifficulty.value
-    const res = await $fetch<LeaderboardEntry[]>(`${apiBase}/scores/leaderboard`, { params })
-    entries.value = res || []
+    const res = await $fetch<{ entries: LeaderboardEntry[] }>(`${apiBase}/scores/leaderboard`, { params })
+    entries.value = res?.entries || []
   } catch {
     entries.value = []
   } finally {

@@ -106,6 +106,19 @@ func (s *TextService) GetDailyText(ctx context.Context, req *pb.GetDailyTextRequ
 	return &pb.GetDailyTextReply{Text: bizTextToProto(text)}, nil
 }
 
+// GetRandomText returns a random text.
+func (s *TextService) GetRandomText(ctx context.Context, req *pb.GetRandomTextRequest) (*pb.GetRandomTextReply, error) {
+	diff := req.Difficulty
+	if diff == "" {
+		diff = "easy"
+	}
+	text, err := s.uc.GetRandom(ctx, diff)
+	if err != nil {
+		return nil, ErrNotFound("no texts available")
+	}
+	return &pb.GetRandomTextReply{Text: bizTextToProto(text)}, nil
+}
+
 // requireAdmin checks if the current user is an admin.
 func requireAdmin(ctx context.Context) error {
 	role, ok := ctx.Value(mw.RoleInfoKey{}).(string)

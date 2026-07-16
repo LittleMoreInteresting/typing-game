@@ -15,8 +15,9 @@ export interface TextItem {
   content: string
   difficulty: 'easy' | 'medium' | 'hard'
   tags: string[]
-  status: 'active' | 'inactive'
+  is_active: boolean
   created_at: string
+  updated_at: string
 }
 
 export interface Score {
@@ -33,15 +34,12 @@ export interface Score {
 }
 
 export interface LeaderboardEntry {
-  score_id: number
+  rank: number
   user_id: number
   username: string
   wpm: number
   accuracy: number
-  duration_ms: number
-  error_count: number
-  rank: number
-  created_at: string
+  score_count: number
 }
 
 export interface SubmitScoreRequest {

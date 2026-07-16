@@ -185,6 +185,19 @@ func (r *textRepo) GetDaily(ctx context.Context, difficulty string, date time.Ti
 	return modelToBizText(&selected), nil
 }
 
+// GetRandom returns a random active text, optionally filtered by difficulty.
+func (r *textRepo) GetRandom(ctx context.Context, difficulty string) (*biz.Text, error) {
+	var model Text
+	query := r.data.db.WithContext(ctx).Where("is_active = ?", true)
+	if difficulty != "" {
+		query = query.Where("difficulty = ?", difficulty)
+	}
+	if err := query.Order("RANDOM()").First(&model).Error; err != nil {
+		return nil, err
+	}
+	return modelToBizText(&model), nil
+}
+
 func modelToBizText(m *Text) *biz.Text {
 	tags := []string(m.Tags)
 	if tags == nil {

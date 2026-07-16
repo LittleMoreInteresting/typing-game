@@ -1,6 +1,7 @@
 package server
 
 import (
+	stdhttp "net/http"
 	"time"
 
 	pb "typemaster/api/typemaster/v1"
@@ -13,6 +14,20 @@ import (
 	"github.com/go-kratos/kratos/v2/middleware/recovery"
 	"github.com/go-kratos/kratos/v2/transport/http"
 )
+
+// corsMiddleware injects CORS headers and handles preflight OPTIONS requests.
+func corsMiddleware(next stdhttp.Handler) stdhttp.Handler {
+	return stdhttp.HandlerFunc(func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		if r.Method == stdhttp.MethodOptions {
+			w.WriteHeader(stdhttp.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
 
 // NewHTTPServer creates a new HTTP server.
 func NewHTTPServer(c *conf.Config, authSvc *service.AuthService, textSvc *service.TextService, scoreSvc *service.ScoreService, logger log.Logger) *http.Server {
@@ -31,6 +46,9 @@ func NewHTTPServer(c *conf.Config, authSvc *service.AuthService, textSvc *servic
 		recovery.Recovery(),
 		authmw.JWTAuth(jwtSecret),
 	))
+
+	// CORS filter (runs at HTTP layer, before route matching)
+	opts = append(opts, http.Filter(corsMiddleware))
 
 	srv := http.NewServer(opts...)
 

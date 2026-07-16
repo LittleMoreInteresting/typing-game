@@ -20,11 +20,11 @@ export const useAuthStore = defineStore('auth', () => {
     return token.value
   }
 
-  function setAuth(auth: AuthResponse) {
-    token.value = auth.token
-    user.value = auth.user
-    localStorage.setItem('token', auth.token)
-    localStorage.setItem('user', JSON.stringify(auth.user))
+  function setAuth(tokenVal: string, userVal: User) {
+    token.value = tokenVal
+    user.value = userVal
+    localStorage.setItem('token', tokenVal)
+    localStorage.setItem('user', JSON.stringify(userVal))
   }
 
   function clearAuth() {
@@ -39,21 +39,23 @@ export const useAuthStore = defineStore('auth', () => {
     return t ? { Authorization: `Bearer ${t}` } : {}
   }
 
-  async function login(email: string, password: string) {
-    const res = await $fetch<AuthResponse>(`${apiBase}/auth/login`, {
+  async function login(username: string, password: string) {
+    const res = await $fetch<{ token: string; id: number; username: string; role: string }>(`${apiBase}/auth/login`, {
       method: 'POST',
-      body: { email, password }
+      body: { username, password }
     })
-    setAuth(res)
+    const u: User = { id: res.id, username: res.username, email: '', role: res.role as User['role'] }
+    setAuth(res.token, u)
     return res
   }
 
   async function register(username: string, email: string, password: string) {
-    const res = await $fetch<AuthResponse>(`${apiBase}/auth/register`, {
+    const res = await $fetch<{ id: number; username: string; token: string }>(`${apiBase}/auth/register`, {
       method: 'POST',
       body: { username, email, password }
     })
-    setAuth(res)
+    const u: User = { id: res.id, username: res.username, email, role: 'user' }
+    setAuth(res.token, u)
     return res
   }
 
@@ -65,11 +67,11 @@ export const useAuthStore = defineStore('auth', () => {
   async function fetchMe() {
     if (!getToken()) return
     try {
-      const res = await $fetch<User>(`${apiBase}/auth/me`, {
+      const res = await $fetch<{ id: number; username: string; email: string; role: string; created_at: string }>(`${apiBase}/auth/profile`, {
         headers: getAuthHeaders()
       })
-      user.value = res
-      localStorage.setItem('user', JSON.stringify(res))
+      user.value = { id: res.id, username: res.username, email: res.email, role: res.role as User['role'] }
+      localStorage.setItem('user', JSON.stringify(user.value))
     } catch {
       clearAuth()
     }

@@ -22,6 +22,7 @@ const _ = http.SupportPackageIsVersion1
 const OperationTextServiceCreateText = "/api.typemaster.v1.TextService/CreateText"
 const OperationTextServiceDeleteText = "/api.typemaster.v1.TextService/DeleteText"
 const OperationTextServiceGetDailyText = "/api.typemaster.v1.TextService/GetDailyText"
+const OperationTextServiceGetRandomText = "/api.typemaster.v1.TextService/GetRandomText"
 const OperationTextServiceGetText = "/api.typemaster.v1.TextService/GetText"
 const OperationTextServiceListTexts = "/api.typemaster.v1.TextService/ListTexts"
 const OperationTextServiceUpdateText = "/api.typemaster.v1.TextService/UpdateText"
@@ -33,6 +34,8 @@ type TextServiceHTTPServer interface {
 	DeleteText(context.Context, *DeleteTextRequest) (*DeleteTextReply, error)
 	// GetDailyText 获取每日推荐文本
 	GetDailyText(context.Context, *GetDailyTextRequest) (*GetDailyTextReply, error)
+	// GetRandomText 获取随机文本
+	GetRandomText(context.Context, *GetRandomTextRequest) (*GetRandomTextReply, error)
 	// GetText 获取单个文本
 	GetText(context.Context, *GetTextRequest) (*GetTextReply, error)
 	// ListTexts 获取文本列表
@@ -49,6 +52,7 @@ func RegisterTextServiceHTTPServer(s *http.Server, srv TextServiceHTTPServer) {
 	r.PUT("/api/v1/texts/{id}", _TextService_UpdateText0_HTTP_Handler(srv))
 	r.DELETE("/api/v1/texts/{id}", _TextService_DeleteText0_HTTP_Handler(srv))
 	r.GET("/api/v1/texts/daily", _TextService_GetDailyText0_HTTP_Handler(srv))
+	r.GET("/api/v1/texts/random", _TextService_GetRandomText0_HTTP_Handler(srv))
 }
 
 func _TextService_ListTexts0_HTTP_Handler(srv TextServiceHTTPServer) func(ctx http.Context) error {
@@ -180,10 +184,30 @@ func _TextService_GetDailyText0_HTTP_Handler(srv TextServiceHTTPServer) func(ctx
 	}
 }
 
+func _TextService_GetRandomText0_HTTP_Handler(srv TextServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetRandomTextRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationTextServiceGetRandomText)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetRandomText(ctx, req.(*GetRandomTextRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*GetRandomTextReply)
+		return ctx.Result(200, reply)
+	}
+}
+
 type TextServiceHTTPClient interface {
 	CreateText(ctx context.Context, req *CreateTextRequest, opts ...http.CallOption) (rsp *CreateTextReply, err error)
 	DeleteText(ctx context.Context, req *DeleteTextRequest, opts ...http.CallOption) (rsp *DeleteTextReply, err error)
 	GetDailyText(ctx context.Context, req *GetDailyTextRequest, opts ...http.CallOption) (rsp *GetDailyTextReply, err error)
+	GetRandomText(ctx context.Context, req *GetRandomTextRequest, opts ...http.CallOption) (rsp *GetRandomTextReply, err error)
 	GetText(ctx context.Context, req *GetTextRequest, opts ...http.CallOption) (rsp *GetTextReply, err error)
 	ListTexts(ctx context.Context, req *ListTextsRequest, opts ...http.CallOption) (rsp *ListTextsReply, err error)
 	UpdateText(ctx context.Context, req *UpdateTextRequest, opts ...http.CallOption) (rsp *UpdateTextReply, err error)
@@ -228,6 +252,19 @@ func (c *TextServiceHTTPClientImpl) GetDailyText(ctx context.Context, in *GetDai
 	pattern := "/api/v1/texts/daily"
 	path := binding.EncodeURL(pattern, in, true)
 	opts = append(opts, http.Operation(OperationTextServiceGetDailyText))
+	opts = append(opts, http.PathTemplate(pattern))
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *TextServiceHTTPClientImpl) GetRandomText(ctx context.Context, in *GetRandomTextRequest, opts ...http.CallOption) (*GetRandomTextReply, error) {
+	var out GetRandomTextReply
+	pattern := "/api/v1/texts/random"
+	path := binding.EncodeURL(pattern, in, true)
+	opts = append(opts, http.Operation(OperationTextServiceGetRandomText))
 	opts = append(opts, http.PathTemplate(pattern))
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
 	if err != nil {

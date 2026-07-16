@@ -20,7 +20,14 @@ export default defineNuxtConfig({
   },
   runtimeConfig: {
     public: {
-      apiBase: process.env.NUXT_PUBLIC_API_BASE || 'http://localhost:8000/api/v1'
+      apiBase: process.env.NUXT_PUBLIC_API_BASE || '/api/v1'
+    }
+  },
+  nitro: {
+    routeRules: {
+      '/api/**': {
+        proxy: `${process.env.BACKEND_URL || 'http://localhost:8000'}/api/**`
+      }
     }
   },
   css: ['~/assets/css/main.css'],

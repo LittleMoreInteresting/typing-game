@@ -11,8 +11,9 @@
         <div class="bg-white rounded-3xl shadow-lg shadow-gray-100 border border-gray-100 p-8">
           <form @submit.prevent="handleLogin">
             <div class="mb-5">
-              <label class="block text-sm font-semibold text-gray-600 mb-2">Email</label>
-              <el-input v-model="email" type="email" placeholder="you@example.com" size="large" />
+              <label class="block text-sm font-semibold text-gray-600 mb-2">Username</label>
+              <el-input v-model="username" placeholder="Enter your username" size="large" />
+            </div>
             </div>
             <div class="mb-6">
               <label class="block text-sm font-semibold text-gray-600 mb-2">Password</label>
@@ -38,7 +39,7 @@
 <script setup lang="ts">
 const authStore = useAuthStore()
 
-const email = ref('')
+const username = ref('')
 const password = ref('')
 const error = ref('')
 const loading = ref(false)
@@ -47,10 +48,10 @@ async function handleLogin() {
   error.value = ''
   loading.value = true
   try {
-    await authStore.login(email.value, password.value)
+    await authStore.login(username.value, password.value)
     navigateTo('/')
   } catch (e: any) {
-    error.value = e?.data?.error || 'Login failed. Please check your credentials.'
+    error.value = e?.data?.error || e?.data?.message || 'Login failed. Please check your credentials.'
   } finally {
     loading.value = false
   }

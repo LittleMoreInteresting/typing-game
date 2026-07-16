@@ -79,6 +79,15 @@ func (r *mockTextRepo) GetDaily(ctx context.Context, difficulty string, date tim
 	return nil, ErrTextNotFound
 }
 
+func (r *mockTextRepo) GetRandom(ctx context.Context, difficulty string) (*Text, error) {
+	for _, t := range r.texts {
+		if t.IsActive && (difficulty == "" || t.Difficulty == difficulty) {
+			return t, nil
+		}
+	}
+	return nil, ErrTextNotFound
+}
+
 // --- Tests ---
 
 func TestTextCreate(t *testing.T) {

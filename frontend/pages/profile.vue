@@ -65,7 +65,7 @@
 </template>
 
 <script setup lang="ts">
-import type { Score, PaginatedResponse } from '~/types'
+import type { Score } from '~/types'
 
 const apiBase = useRuntimeConfig().public.apiBase
 const authStore = useAuthStore()
@@ -84,11 +84,11 @@ async function fetchHistory() {
 
   loading.value = true
   try {
-    const res = await $fetch<PaginatedResponse<Score>>(`${apiBase}/scores/history`, {
+    const res = await $fetch<{ scores: Score[]; total: number }>(`${apiBase}/scores/history`, {
       params: { page: 1, page_size: 50 },
       headers: authStore.getAuthHeaders()
     })
-    scores.value = res.items || []
+    scores.value = res?.scores || []
 
     if (scores.value.length > 0) {
       bestWpm.value = Math.max(...scores.value.map(s => s.wpm))

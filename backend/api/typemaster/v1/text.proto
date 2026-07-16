@@ -46,6 +46,12 @@ service TextService {
       get: "/api/v1/texts/daily"
     };
   }
+  // 获取随机文本
+  rpc GetRandomText(GetRandomTextRequest) returns (GetRandomTextReply) {
+    option (google.api.http) = {
+      get: "/api/v1/texts/random"
+    };
+  }
 }
 
 message Text {
@@ -111,5 +117,13 @@ message GetDailyTextRequest {
 }
 
 message GetDailyTextReply {
+  Text text = 1;
+}
+
+message GetRandomTextRequest {
+  string difficulty = 1;
+}
+
+message GetRandomTextReply {
   Text text = 1;
 }

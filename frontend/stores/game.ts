@@ -124,7 +124,8 @@ export const useGameStore = defineStore('game', () => {
           duration_ms: Math.round(elapsed * 1000),
           error_count: errorCount.value,
           char_count: currentText.value.content.length,
-          correct_count: correctCount.value
+          correct_count: correctCount.value,
+          difficulty: currentText.value.difficulty
         }
       })
       return res
