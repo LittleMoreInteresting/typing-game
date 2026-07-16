@@ -24,11 +24,8 @@ export default defineNuxtConfig({
     }
   },
   nitro: {
-    routeRules: {
-      '/api/**': {
-        proxy: `${process.env.BACKEND_URL || 'http://localhost:8000'}/api/**`
-      }
-    }
+    // API proxying handled by server/middleware/api-proxy.ts at runtime
+    // (routeRules proxy is evaluated at build time, doesn't read runtime env)
   },
   css: ['~/assets/css/main.css'],
   elementPlus: {
