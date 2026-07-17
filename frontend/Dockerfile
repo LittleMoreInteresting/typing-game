@@ -5,7 +5,7 @@ WORKDIR /build
 
 # Copy package files first for caching
 COPY package.json package-lock.json* ./
-RUN npm install
+RUN npm ci
 
 # Copy source code
 COPY . .
@@ -16,9 +16,13 @@ RUN npm run build
 # Final stage - Nuxt server
 FROM node:22-alpine
 
+RUN adduser -D -g '' appuser
+
 WORKDIR /app
 
-COPY --from=builder /build/.output /app/.output
+COPY --from=builder --chown=appuser:appuser /build/.output /app/.output
+
+USER appuser
 
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0

@@ -27,11 +27,12 @@ export default defineNuxtConfig({
     // API proxying handled by server/middleware/api-proxy.ts at runtime
     // (routeRules proxy is evaluated at build time, doesn't read runtime env)
   },
-  css: ['~/assets/css/main.css'],
   elementPlus: {
     importStyle: 'css'
   },
   tailwindcss: {
-    cssPath: '~/assets/css/tailwind.css'
+    // main.css holds the @tailwind directives + global styles; letting the
+    // module own it avoids loading the sheet twice.
+    cssPath: '~/assets/css/main.css'
   }
 })

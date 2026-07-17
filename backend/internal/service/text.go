@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	pb "typemaster/api/typemaster/v1"
@@ -45,7 +46,8 @@ func (s *TextService) ListTexts(ctx context.Context, req *pb.ListTextsRequest) (
 // GetText returns a single text by ID.
 func (s *TextService) GetText(ctx context.Context, req *pb.GetTextRequest) (*pb.GetTextReply, error) {
 	text, err := s.uc.Get(ctx, req.Id)
-	if err != nil {
+	// Soft-deleted texts are not served through the public API.
+	if err != nil || !text.IsActive {
 		return nil, ErrNotFound("text not found")
 	}
 	return &pb.GetTextReply{Text: bizTextToProto(text)}, nil
@@ -77,6 +79,9 @@ func (s *TextService) UpdateText(ctx context.Context, req *pb.UpdateTextRequest)
 	}
 	updated, err := s.uc.Update(ctx, text)
 	if err != nil {
+		if errors.Is(err, biz.ErrTextNotFound) {
+			return nil, ErrNotFound("text not found")
+		}
 		return nil, ErrInternal(err)
 	}
 	return &pb.UpdateTextReply{Text: bizTextToProto(updated)}, nil
@@ -142,7 +147,7 @@ func bizTextToProto(t *biz.Text) *pb.Text {
 		Difficulty: t.Difficulty,
 		Tags:       tags,
 		IsActive:   t.IsActive,
-		CreatedAt:  t.CreatedAt.Format("2006-01-02T15:04:05Z"),
-		UpdatedAt:  t.UpdatedAt.Format("2006-01-02T15:04:05Z"),
+		CreatedAt:  t.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"),
+		UpdatedAt:  t.UpdatedAt.UTC().Format("2006-01-02T15:04:05Z"),
 	}
 }

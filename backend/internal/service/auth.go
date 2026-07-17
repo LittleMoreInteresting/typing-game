@@ -75,7 +75,7 @@ func (s *AuthService) GetProfile(ctx context.Context, req *pb.GetProfileRequest)
 		Username:  user.Username,
 		Email:     user.Email,
 		Role:      user.Role,
-		CreatedAt: user.CreatedAt.Format("2006-01-02T15:04:05Z"),
+		CreatedAt: user.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"),
 	}, nil
 }
 

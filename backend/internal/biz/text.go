@@ -48,8 +48,11 @@ func (uc *TextUsecase) List(ctx context.Context, difficulty, tag string, page, p
 	if page <= 0 {
 		page = 1
 	}
-	if pageSize <= 0 || pageSize > 100 {
+	if pageSize <= 0 {
 		pageSize = 20
+	}
+	if pageSize > 100 {
+		pageSize = 100 // clamp, don't reset to the default
 	}
 	return uc.repo.List(ctx, difficulty, tag, page, pageSize)
 }

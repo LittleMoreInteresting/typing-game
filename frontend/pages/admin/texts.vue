@@ -87,6 +87,8 @@
 <script setup lang="ts">
 import type { TextItem, PaginatedResponse } from '~/types'
 
+definePageMeta({ middleware: 'admin' })
+
 const apiBase = useRuntimeConfig().public.apiBase
 const authStore = useAuthStore()
 

@@ -46,8 +46,10 @@ func NewData(c *conf.Config, logger log.Logger) (*Data, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	sqlDB.SetMaxIdleConns(10)
-	sqlDB.SetMaxOpenConns(100)
+	// Keep well below PostgreSQL's default max_connections (100) so admin
+	// tools, migrations and a second backend instance can still connect.
+	sqlDB.SetMaxIdleConns(5)
+	sqlDB.SetMaxOpenConns(25)
 	sqlDB.SetConnMaxLifetime(time.Hour)
 
 	cleanup := func() {
