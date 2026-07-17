@@ -2,6 +2,7 @@ package biz
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 )
@@ -66,23 +67,41 @@ func (r *mockScoreRepo) GetLeaderboard(ctx context.Context, difficulty string, l
 	return result[:limit], nil
 }
 
+// --- Test helpers ---
+
+// newScoreTestUsecase seeds an "easy" text (ID 1) and a "hard" text (ID 2)
+// and returns a ScoreUsecase backed by mock repos.
+func newScoreTestUsecase(repo *mockScoreRepo) *ScoreUsecase {
+	textRepo := newMockTextRepo()
+	_, _ = textRepo.Create(context.Background(), &Text{Content: "easy text", Difficulty: "easy"})
+	_, _ = textRepo.Create(context.Background(), &Text{Content: "hard text", Difficulty: "hard"})
+	return NewScoreUsecase(repo, textRepo, newTestLogger())
+}
+
+// validScore builds a score whose fields are internally consistent:
+// over a 60s session, wpm == (correctCount/5) per minute.
+func validScore(userID, textID int64, wpm int32) *Score {
+	correct := wpm * 5
+	return &Score{
+		UserID:       userID,
+		TextID:       textID,
+		WPM:          wpm,
+		Accuracy:     95,
+		DurationMs:   60000,
+		ErrorCount:   5,
+		CharCount:    correct + 50,
+		CorrectCount: correct,
+	}
+}
+
 // --- Tests ---
 
 func TestScoreSubmit(t *testing.T) {
 	repo := newMockScoreRepo()
-	uc := NewScoreUsecase(repo, newTestLogger())
+	uc := newScoreTestUsecase(repo)
 
-	score := &Score{
-		UserID:       1,
-		TextID:       1,
-		WPM:          65,
-		Accuracy:     95.5,
-		DurationMs:   30000,
-		ErrorCount:   3,
-		CharCount:    150,
-		CorrectCount: 147,
-		Difficulty:   "medium",
-	}
+	score := validScore(1, 1, 65)
+	score.Difficulty = "medium" // client-reported; must be overridden by the text
 
 	created, err := uc.Submit(context.Background(), score)
 	if err != nil {
@@ -94,25 +113,54 @@ func TestScoreSubmit(t *testing.T) {
 	if created.WPM != 65 {
 		t.Errorf("expected WPM 65, got %d", created.WPM)
 	}
+	if created.Difficulty != "easy" {
+		t.Errorf("expected difficulty derived from text (easy), got %s", created.Difficulty)
+	}
+}
+
+func TestScoreSubmitValidation(t *testing.T) {
+	cases := []struct {
+		name    string
+		mutate  func(s *Score)
+		wantErr error
+	}{
+		{"zero wpm", func(s *Score) { s.WPM = 0 }, ErrInvalidScore},
+		{"inhuman wpm", func(s *Score) { s.WPM = 10000; s.CorrectCount = 50000; s.CharCount = 50050 }, ErrInvalidScore},
+		{"accuracy over 100", func(s *Score) { s.Accuracy = 100.5 }, ErrInvalidScore},
+		{"negative accuracy", func(s *Score) { s.Accuracy = -1 }, ErrInvalidScore},
+		{"correct exceeds char count", func(s *Score) { s.CharCount = s.CorrectCount - 1 }, ErrInvalidScore},
+		{"zero char count", func(s *Score) { s.CharCount = 0 }, ErrInvalidScore},
+		{"negative error count", func(s *Score) { s.ErrorCount = -1 }, ErrInvalidScore},
+		{"degenerate duration", func(s *Score) { s.DurationMs = 1 }, ErrInvalidScore},
+		{"wpm inconsistent with duration", func(s *Score) { s.WPM = s.WPM * 3 }, ErrInvalidScore},
+		{"text does not exist", func(s *Score) { s.TextID = 999 }, ErrTextNotFound},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := newMockScoreRepo()
+			uc := newScoreTestUsecase(repo)
+			score := validScore(1, 1, 60)
+			tc.mutate(score)
+			_, err := uc.Submit(context.Background(), score)
+			if !errors.Is(err, tc.wantErr) {
+				t.Errorf("expected error %v, got %v", tc.wantErr, err)
+			}
+			if len(repo.scores) != 0 {
+				t.Error("invalid score must not be persisted")
+			}
+		})
+	}
 }
 
 func TestScoreGetHistory(t *testing.T) {
 	repo := newMockScoreRepo()
-	uc := NewScoreUsecase(repo, newTestLogger())
+	uc := newScoreTestUsecase(repo)
 
 	for i := 0; i < 5; i++ {
-		_, _ = uc.Submit(context.Background(), &Score{
-			UserID:     1,
-			WPM:        50 + int32(i*10),
-			Difficulty: "easy",
-		})
+		_, _ = uc.Submit(context.Background(), validScore(1, 1, 50+int32(i*10)))
 	}
 	// Other user
-	_, _ = uc.Submit(context.Background(), &Score{
-		UserID:     2,
-		WPM:        100,
-		Difficulty: "easy",
-	})
+	_, _ = uc.Submit(context.Background(), validScore(2, 1, 100))
 
 	scores, total, err := uc.GetHistory(context.Background(), 1, 1, 20)
 	if err != nil {
@@ -128,14 +176,10 @@ func TestScoreGetHistory(t *testing.T) {
 
 func TestScoreGetHistoryPagination(t *testing.T) {
 	repo := newMockScoreRepo()
-	uc := NewScoreUsecase(repo, newTestLogger())
+	uc := newScoreTestUsecase(repo)
 
 	for i := 0; i < 10; i++ {
-		_, _ = uc.Submit(context.Background(), &Score{
-			UserID:     1,
-			WPM:        50 + int32(i*5),
-			Difficulty: "easy",
-		})
+		_, _ = uc.Submit(context.Background(), validScore(1, 1, 50+int32(i*5)))
 	}
 
 	scores, total, _ := uc.GetHistory(context.Background(), 1, 1, 3)
@@ -159,11 +203,11 @@ func TestScoreGetHistoryPagination(t *testing.T) {
 
 func TestScoreGetLeaderboard(t *testing.T) {
 	repo := newMockScoreRepo()
-	uc := NewScoreUsecase(repo, newTestLogger())
+	uc := newScoreTestUsecase(repo)
 
-	_, _ = uc.Submit(context.Background(), &Score{UserID: 1, WPM: 50, Accuracy: 90, Difficulty: "easy"})
-	_, _ = uc.Submit(context.Background(), &Score{UserID: 2, WPM: 80, Accuracy: 95, Difficulty: "easy"})
-	_, _ = uc.Submit(context.Background(), &Score{UserID: 3, WPM: 60, Accuracy: 88, Difficulty: "easy"})
+	_, _ = uc.Submit(context.Background(), validScore(1, 1, 50))
+	_, _ = uc.Submit(context.Background(), validScore(2, 1, 80))
+	_, _ = uc.Submit(context.Background(), validScore(3, 1, 60))
 
 	// User 2 has highest WPM (80), should be rank 1
 	scores, err := uc.GetLeaderboard(context.Background(), "easy", 50)
@@ -180,11 +224,11 @@ func TestScoreGetLeaderboard(t *testing.T) {
 
 func TestScoreGetLeaderboardFilterByDifficulty(t *testing.T) {
 	repo := newMockScoreRepo()
-	uc := NewScoreUsecase(repo, newTestLogger())
+	uc := newScoreTestUsecase(repo)
 
-	_, _ = uc.Submit(context.Background(), &Score{UserID: 1, WPM: 50, Difficulty: "easy"})
-	_, _ = uc.Submit(context.Background(), &Score{UserID: 2, WPM: 80, Difficulty: "hard"})
-	_, _ = uc.Submit(context.Background(), &Score{UserID: 3, WPM: 60, Difficulty: "easy"})
+	_, _ = uc.Submit(context.Background(), validScore(1, 1, 50)) // easy text
+	_, _ = uc.Submit(context.Background(), validScore(2, 2, 80)) // hard text
+	_, _ = uc.Submit(context.Background(), validScore(3, 1, 60)) // easy text
 
 	scores, err := uc.GetLeaderboard(context.Background(), "easy", 50)
 	if err != nil {
@@ -202,7 +246,7 @@ func TestScoreGetLeaderboardFilterByDifficulty(t *testing.T) {
 
 func TestScoreDefaults(t *testing.T) {
 	repo := newMockScoreRepo()
-	uc := NewScoreUsecase(repo, newTestLogger())
+	uc := newScoreTestUsecase(repo)
 
 	// Test default page/pageSize
 	scores, _, err := uc.GetHistory(context.Background(), 1, 0, 0)

@@ -58,6 +58,9 @@ func (r *mockTextRepo) Create(ctx context.Context, text *Text) (*Text, error) {
 }
 
 func (r *mockTextRepo) Update(ctx context.Context, text *Text) (*Text, error) {
+	if _, ok := r.texts[text.ID]; !ok {
+		return nil, ErrTextNotFound
+	}
 	r.texts[text.ID] = text
 	text.UpdatedAt = time.Now()
 	return text, nil

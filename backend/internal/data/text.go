@@ -2,7 +2,11 @@ package data
 
 import (
 	"context"
+	"database/sql/driver"
+	"errors"
 	"fmt"
+	"math/rand/v2"
+	"strings"
 	"time"
 
 	"typemaster/internal/biz"
@@ -30,56 +34,81 @@ func (a *StringArray) Scan(value any) error {
 		*a = nil
 		return nil
 	}
+	var s string
 	switch v := value.(type) {
 	case []byte:
-		// PostgreSQL array format: {tag1,tag2}
-		s := string(v)
-		if len(s) >= 2 && s[0] == '{' && s[len(s)-1] == '}' {
-			s = s[1 : len(s)-1]
-			if s == "" {
-				*a = []string{}
-			} else {
-				// Simple split by comma - doesn't handle commas in values
-				var result []string
-				current := ""
-				for i := 0; i < len(s); i++ {
-					if s[i] == ',' {
-						result = append(result, current)
-						current = ""
-					} else {
-						current += string(s[i])
-					}
-				}
-				result = append(result, current)
-				*a = result
-			}
-		}
-		return nil
+		s = string(v)
 	case string:
-		s := v
-		if len(s) >= 2 && s[0] == '{' && s[len(s)-1] == '}' {
-			s = s[1 : len(s)-1]
-			if s == "" {
-				*a = []string{}
-			} else {
-				var result []string
-				current := ""
-				for i := 0; i < len(s); i++ {
-					if s[i] == ',' {
-						result = append(result, current)
-						current = ""
-					} else {
-						current += string(s[i])
-					}
-				}
-				result = append(result, current)
-				*a = result
-			}
-		}
-		return nil
+		s = v
 	default:
 		return fmt.Errorf("cannot scan %T into StringArray", value)
 	}
+	parsed, err := parsePGArray(s)
+	if err != nil {
+		return err
+	}
+	*a = parsed
+	return nil
+}
+
+// Value implements driver.Valuer for StringArray.
+func (a StringArray) Value() (driver.Value, error) {
+	if a == nil {
+		return "{}", nil
+	}
+	var b strings.Builder
+	b.WriteByte('{')
+	for i, s := range a {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		// Quote and escape each element per PostgreSQL array literal rules.
+		b.WriteByte('"')
+		for j := 0; j < len(s); j++ {
+			if s[j] == '"' || s[j] == '\\' {
+				b.WriteByte('\\')
+			}
+			b.WriteByte(s[j])
+		}
+		b.WriteByte('"')
+	}
+	b.WriteByte('}')
+	return b.String(), nil
+}
+
+// parsePGArray parses a PostgreSQL array literal such as {a,"b,c","d\"e"}.
+func parsePGArray(s string) ([]string, error) {
+	if len(s) < 2 || s[0] != '{' || s[len(s)-1] != '}' {
+		return nil, fmt.Errorf("invalid array literal: %q", s)
+	}
+	s = s[1 : len(s)-1]
+	if s == "" {
+		return []string{}, nil
+	}
+	var result []string
+	var current strings.Builder
+	inQuotes := false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c == '\\' && inQuotes && i+1 < len(s):
+			// Escaped character inside a quoted element.
+			current.WriteByte(s[i+1])
+			i++
+		case c == '"':
+			inQuotes = !inQuotes
+		case c == ',' && !inQuotes:
+			result = append(result, current.String())
+			current.Reset()
+		default:
+			current.WriteByte(c)
+		}
+	}
+	if inQuotes {
+		return nil, fmt.Errorf("unterminated quoted value in array literal: %q", s)
+	}
+	result = append(result, current.String())
+	return result, nil
 }
 
 // textRepo implements biz.TextRepo.
@@ -103,7 +132,9 @@ func (r *textRepo) List(ctx context.Context, difficulty, tag string, page, pageS
 		query = query.Where("difficulty = ?", difficulty)
 	}
 	if tag != "" {
-		query = query.Where("tag @> ?", fmt.Sprintf("{%s}", tag))
+		// Column is `tags`; use ANY() with a parameter instead of building an
+		// array literal, which breaks on tags containing quotes or commas.
+		query = query.Where("? = ANY(tags)", tag)
 	}
 
 	if err := query.Count(&total).Error; err != nil {
@@ -145,15 +176,20 @@ func (r *textRepo) Create(ctx context.Context, text *biz.Text) (*biz.Text, error
 	return modelToBizText(&model), nil
 }
 
-// Update updates a text.
+// Update updates a text. Returns biz.ErrTextNotFound when the ID does not
+// exist (never upserts), and preserves the original CreatedAt.
 func (r *textRepo) Update(ctx context.Context, text *biz.Text) (*biz.Text, error) {
-	model := Text{
-		ID:         text.ID,
-		Content:    text.Content,
-		Difficulty: text.Difficulty,
-		Tags:       StringArray(text.Tags),
-		IsActive:   text.IsActive,
+	var model Text
+	if err := r.data.db.WithContext(ctx).First(&model, text.ID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, biz.ErrTextNotFound
+		}
+		return nil, err
 	}
+	model.Content = text.Content
+	model.Difficulty = text.Difficulty
+	model.Tags = StringArray(text.Tags)
+	model.IsActive = text.IsActive
 	if err := r.data.db.WithContext(ctx).Save(&model).Error; err != nil {
 		return nil, err
 	}
@@ -167,32 +203,50 @@ func (r *textRepo) Delete(ctx context.Context, id int64) error {
 
 // GetDaily returns the daily recommended text based on a deterministic algorithm.
 func (r *textRepo) GetDaily(ctx context.Context, difficulty string, date time.Time) (*biz.Text, error) {
-	var models []Text
-	query := r.data.db.WithContext(ctx).Where("is_active = ?", true)
+	query := r.data.db.WithContext(ctx).Model(&Text{}).Where("is_active = ?", true)
 	if difficulty != "" {
 		query = query.Where("difficulty = ?", difficulty)
 	}
-	if err := query.Find(&models).Error; err != nil {
+
+	var count int64
+	if err := query.Count(&count).Error; err != nil {
 		return nil, err
 	}
-	if len(models) == 0 {
+	if count == 0 {
 		return nil, gorm.ErrRecordNotFound
 	}
 
-	// Deterministic selection based on date
-	dayOfYear := date.YearDay()
-	selected := models[dayOfYear%len(models)]
-	return modelToBizText(&selected), nil
+	// Deterministic pick by calendar day. Days-since-epoch includes the year,
+	// so recommendations do not repeat annually like a day-of-year index would.
+	days := date.UTC().Truncate(24*time.Hour).Unix() / 86400
+	offset := int(days % count)
+
+	var model Text
+	if err := query.Order("id").Offset(offset).Limit(1).Find(&model).Error; err != nil {
+		return nil, err
+	}
+	return modelToBizText(&model), nil
 }
 
 // GetRandom returns a random active text, optionally filtered by difficulty.
+// Uses COUNT + random OFFSET instead of ORDER BY RANDOM() (which sorts the
+// whole table on every call).
 func (r *textRepo) GetRandom(ctx context.Context, difficulty string) (*biz.Text, error) {
-	var model Text
-	query := r.data.db.WithContext(ctx).Where("is_active = ?", true)
+	query := r.data.db.WithContext(ctx).Model(&Text{}).Where("is_active = ?", true)
 	if difficulty != "" {
 		query = query.Where("difficulty = ?", difficulty)
 	}
-	if err := query.Order("RANDOM()").First(&model).Error; err != nil {
+
+	var count int64
+	if err := query.Count(&count).Error; err != nil {
+		return nil, err
+	}
+	if count == 0 {
+		return nil, gorm.ErrRecordNotFound
+	}
+
+	var model Text
+	if err := query.Order("id").Offset(rand.IntN(int(count))).Limit(1).Find(&model).Error; err != nil {
 		return nil, err
 	}
 	return modelToBizText(&model), nil
