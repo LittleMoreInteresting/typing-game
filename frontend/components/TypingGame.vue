@@ -235,45 +235,20 @@ function handleKeydown(e: KeyboardEvent) {
 
 function handleCharacter(char: string) {
   if (!gameStore.currentText) return
-  if (gameStore.currentIndex >= gameStore.currentText.content.length) return
 
-  const expected = gameStore.currentText.content[gameStore.currentIndex]
-  gameStore.totalKeystrokes++
+  const wasComplete = gameStore.isComplete
+  gameStore.typeChar(char)
 
-  if (char === expected) {
-    if (!gameStore.errorPositions.has(gameStore.currentIndex)) {
-      gameStore.correctCount++
-    }
-  } else {
-    if (!gameStore.errorPositions.has(gameStore.currentIndex)) {
-      gameStore.errorCount++
-      gameStore.errorPositions.add(gameStore.currentIndex)
-    }
-  }
-
-  gameStore.currentIndex++
   pulseWpm.value = true
   setTimeout(() => { pulseWpm.value = false }, 300)
 
-  if (gameStore.currentIndex >= gameStore.currentText.content.length) {
-    gameStore.completeGame()
+  if (!wasComplete && gameStore.isComplete) {
     onGameComplete()
   }
 }
 
 function handleBackspace() {
-  if (gameStore.currentIndex === 0) return
-
-  gameStore.currentIndex--
-
-  if (gameStore.errorPositions.has(gameStore.currentIndex)) {
-    gameStore.errorPositions.delete(gameStore.currentIndex)
-    gameStore.errorCount = gameStore.errorPositions.size
-  } else {
-    if (gameStore.correctCount > 0) gameStore.correctCount--
-  }
-
-  gameStore.totalKeystrokes = Math.max(0, gameStore.totalKeystrokes - 1)
+  gameStore.backspace()
 }
 
 function onGameComplete() {
@@ -291,7 +266,11 @@ function restart() {
 
 async function newText() {
   showResult.value = false
-  await gameStore.fetchRandomText()
+  if (props.mode === 'daily') {
+    await gameStore.fetchDailyText()
+  } else {
+    await gameStore.fetchRandomText()
+  }
   nextTick(() => hiddenInput.value?.focus())
 }
 
@@ -309,12 +288,19 @@ function togglePause() {
 }
 
 onMounted(async () => {
-  await gameStore.fetchRandomText()
+  if (props.mode === 'daily') {
+    await gameStore.fetchDailyText()
+  } else {
+    await gameStore.fetchRandomText()
+  }
   document.addEventListener('keydown', handleKeydown)
 })
 
 onUnmounted(() => {
   document.removeEventListener('keydown', handleKeydown)
+  // The store is a singleton — stop the ticker or it keeps running after
+  // navigating away mid-game.
+  gameStore.stopTicker()
 })
 
 watch(() => props.mode, async (mode) => {

@@ -87,19 +87,19 @@ func (r *scoreRepo) GetHistory(ctx context.Context, userID int64, page, pageSize
 func (r *scoreRepo) GetLeaderboard(ctx context.Context, difficulty string, limit int) ([]*biz.Score, error) {
 	var results []ScoreWithUsername
 
-	// Get the best score per user for the given difficulty
+	// Best score per user within the given difficulty, then ranked globally.
+	// DISTINCT ON keeps exactly one row per user (no duplicates on tied WPM),
+	// and the difficulty filter applies to the rows actually returned.
 	if err := r.data.db.WithContext(ctx).
 		Raw(`
-			SELECT s.*, u.username as username
-			FROM scores s
-			INNER JOIN users u ON s.user_id = u.id
-			INNER JOIN (
-				SELECT MAX(wpm) as max_wpm, user_id
-				FROM scores
-				WHERE difficulty = ?
-				GROUP BY user_id
-			) best ON s.wpm = best.max_wpm AND s.user_id = best.user_id
-			ORDER BY s.wpm DESC
+			SELECT * FROM (
+				SELECT DISTINCT ON (s.user_id) s.*, u.username AS username
+				FROM scores s
+				INNER JOIN users u ON u.id = s.user_id
+				WHERE s.difficulty = ?
+				ORDER BY s.user_id, s.wpm DESC, s.id ASC
+			) best
+			ORDER BY wpm DESC
 			LIMIT ?
 		`, difficulty, limit).
 		Scan(&results).Error; err != nil {
@@ -107,11 +107,8 @@ func (r *scoreRepo) GetLeaderboard(ctx context.Context, difficulty string, limit
 	}
 
 	scores := make([]*biz.Score, 0, len(results))
-	for i, r := range results {
-		s := modelToBizScore(&r.Score, r.Username)
-		s.WPM = r.WPM // Ensure we have the max WPM
-		_ = i // rank is calculated by service
-		scores = append(scores, s)
+	for _, r := range results {
+		scores = append(scores, modelToBizScore(&r.Score, r.Username))
 	}
 	return scores, nil
 }

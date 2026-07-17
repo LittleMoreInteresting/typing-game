@@ -36,7 +36,7 @@ CREATE INDEX IF NOT EXISTS idx_texts_is_active ON texts(is_active);
 CREATE TABLE IF NOT EXISTS scores (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    text_id BIGINT NOT NULL,
+    text_id BIGINT NOT NULL REFERENCES texts(id) ON DELETE CASCADE,
     wpm INTEGER NOT NULL,
     accuracy NUMERIC(5,2) NOT NULL,
     duration_ms INTEGER NOT NULL,
@@ -50,14 +50,17 @@ CREATE TABLE IF NOT EXISTS scores (
 CREATE INDEX IF NOT EXISTS idx_scores_user_id ON scores(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_scores_wpm ON scores(wpm DESC);
 CREATE INDEX IF NOT EXISTS idx_scores_difficulty ON scores(difficulty);
+-- Supports the leaderboard query (best score per user within a difficulty).
+CREATE INDEX IF NOT EXISTS idx_scores_difficulty_user_wpm ON scores(difficulty, user_id, wpm DESC);
 
 -- Insert default admin user (password: admin123 - bcrypt hash)
 INSERT INTO users (username, email, password_hash, role) VALUES
 ('admin', 'admin@typemaster.local', '$2a$10$N9qo8uLOickgx2ZMRZoMy.MrqK3VxvBqX9JyqfGvI7p0mfkB5uML2', 'admin')
 ON CONFLICT (username) DO NOTHING;
 
--- Insert seed texts
-INSERT INTO texts (content, difficulty, tags) VALUES
+-- Insert seed texts (idempotent: skipped entirely when any text exists)
+INSERT INTO texts (content, difficulty, tags)
+SELECT * FROM (VALUES
 -- Easy texts (10)
 ('The quick brown fox jumps over the lazy dog.', 'easy', ARRAY['classic', 'short']),
 ('Hello world, this is a simple typing test.', 'easy', ARRAY['greeting', 'basic']),
@@ -93,4 +96,5 @@ INSERT INTO texts (content, difficulty, tags) VALUES
 ('The Tseytlin (or Tseytlin-Euler) solution to the Einstein field equations in string theory describes the dilaton and antisymmetric tensor backgrounds. It generalizes the Schwarzschild metric to the string frame, incorporating the graviton, dilaton, and Kalb-Ramond field into a unified geometric framework.', 'hard', ARRAY['physics', 'string-theory', 'mathematics']),
 ('Kubernetes, originating from Google internal projects Borg and Omega, has become the de facto container orchestration standard since its 1.0 release in 2015. It manages containerized workloads across clusters of machines, providing declarative configuration, automated scaling, self-healing, and rolling updates.', 'hard', ARRAY['devops', 'kubernetes', 'infrastructure']),
 ('The Fast Fourier Transform (FFT), popularized by Cooley and Tukey in 1965, reduces the complexity of computing the Discrete Fourier Transform from O(n^2) to O(n log n). This algorithmic breakthrough has enabled countless applications, from digital signal processing to image compression and computational physics.', 'hard', ARRAY['mathematics', 'algorithm', 'signal-processing'])
-ON CONFLICT DO NOTHING;
+) AS seed(content, difficulty, tags)
+WHERE NOT EXISTS (SELECT 1 FROM texts);

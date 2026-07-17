@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 
 	pb "typemaster/api/typemaster/v1"
 	"typemaster/internal/biz"
@@ -45,6 +46,12 @@ func (s *ScoreService) SubmitScore(ctx context.Context, req *pb.SubmitScoreReque
 
 	created, err := s.uc.Submit(ctx, score)
 	if err != nil {
+		if errors.Is(err, biz.ErrInvalidScore) {
+			return nil, ErrBadRequest(err.Error())
+		}
+		if errors.Is(err, biz.ErrTextNotFound) {
+			return nil, ErrBadRequest("text not found")
+		}
 		return nil, ErrInternal(err)
 	}
 	return &pb.SubmitScoreReply{Score: bizScoreToProto(created)}, nil
@@ -114,7 +121,7 @@ func bizScoreToProto(s *biz.Score) *pb.Score {
 		CharCount:    s.CharCount,
 		CorrectCount: s.CorrectCount,
 		Difficulty:   s.Difficulty,
-		CreatedAt:    s.CreatedAt.Format("2006-01-02T15:04:05Z"),
+		CreatedAt:    s.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"),
 		Username:     s.Username,
 	}
 }
