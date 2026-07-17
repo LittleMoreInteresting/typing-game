@@ -1,6 +1,8 @@
 package service
 
 import (
+	stdlog "log"
+
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -23,6 +25,10 @@ func ErrNotFound(msg string) error {
 	return status.Error(codes.NotFound, msg)
 }
 
+// ErrInternal logs the original error server-side and returns a generic
+// message so internal details (SQL errors, constraint names, etc.) are
+// never leaked to clients.
 func ErrInternal(err error) error {
-	return status.Error(codes.Internal, err.Error())
+	stdlog.Printf("internal error: %v", err)
+	return status.Error(codes.Internal, "internal server error")
 }

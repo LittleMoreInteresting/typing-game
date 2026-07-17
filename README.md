@@ -60,6 +60,8 @@ docker-compose up -d
 - 后端 API：http://localhost:8000/api/v1
 - PostgreSQL：localhost:5432
 
+> **安全提示**：`docker-compose.yml` 中的 `JWT_SECRET` 只是开发默认值，正式部署请通过环境变量覆盖：`JWT_SECRET=<随机长字符串> docker-compose up -d`。种子数据自带的 `admin/admin123` 可在启动时用 `ADMIN_PASSWORD=<新密码>` 重置。
+
 ## 本地开发
 
 ### 前置条件
@@ -79,8 +81,8 @@ go mod tidy
 # 2. 确保数据库已运行，执行迁移
 psql -h localhost -U postgres -d typemaster -f migrations/001_init.sql
 
-# 3. 运行
-go run ./cmd/server -conf configs
+# 3. 设置 JWT 密钥并运行（JWT_SECRET 环境变量优先于配置文件）
+JWT_SECRET=dev-secret go run ./cmd/server -conf configs
 
 # 后端启动在 :8000
 ```
@@ -104,6 +106,18 @@ npm run dev
 数据库种子数据包含一个管理员账号：
 - 用户名：`admin`
 - 密码：`admin123`
+
+> ⚠️ 仅供本地开发。部署时请通过 `ADMIN_PASSWORD` 环境变量在启动时重置该密码。
+
+### 环境变量
+
+后端支持以下环境变量（优先级高于 `config.yaml`）：
+
+| 变量 | 说明 |
+|------|------|
+| `DB_SOURCE` | PostgreSQL 连接串 |
+| `JWT_SECRET` | JWT 签名密钥（生产必填，缺失且配置为空时服务拒绝启动） |
+| `ADMIN_PASSWORD` | 设置后启动时重置 admin 密码 |
 
 ## API 端点
 
@@ -163,7 +177,7 @@ bootstrap:
     driver: postgres
     source: "host=localhost port=5432 user=postgres password=postgres dbname=typemaster sslmode=disable"
   auth:
-    jwt_secret: "your-secret-key"
+    jwt_secret: ""           # 建议用 JWT_SECRET 环境变量注入
     expire_hours: 24
 ```
 

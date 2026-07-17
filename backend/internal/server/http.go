@@ -5,6 +5,7 @@ import (
 	"time"
 
 	pb "typemaster/api/typemaster/v1"
+	"typemaster/internal/biz"
 	"typemaster/internal/conf"
 	authmw "typemaster/internal/pkg/middleware"
 	"typemaster/internal/service"
@@ -30,7 +31,9 @@ func corsMiddleware(next stdhttp.Handler) stdhttp.Handler {
 }
 
 // NewHTTPServer creates a new HTTP server.
-func NewHTTPServer(c *conf.Config, authSvc *service.AuthService, textSvc *service.TextService, scoreSvc *service.ScoreService, logger log.Logger) *http.Server {
+// The JWT secret comes from jwtCfg (single source of truth, env-overridable),
+// not from conf directly.
+func NewHTTPServer(c *conf.Config, jwtCfg *biz.JWTConfig, authSvc *service.AuthService, textSvc *service.TextService, scoreSvc *service.ScoreService, logger log.Logger) *http.Server {
 	var opts []http.ServerOption
 	if c.GetBootstrap().GetServer().GetAddr() != "" {
 		opts = append(opts, http.Address(c.GetBootstrap().GetServer().GetAddr()))
@@ -39,12 +42,10 @@ func NewHTTPServer(c *conf.Config, authSvc *service.AuthService, textSvc *servic
 		opts = append(opts, http.Timeout(time.Duration(c.GetBootstrap().GetServer().GetTimeout())*time.Second))
 	}
 
-	jwtSecret := c.GetBootstrap().GetAuth().GetJwtSecret()
-
 	// Apply middleware via server option: recovery + JWT auth
 	opts = append(opts, http.Middleware(
 		recovery.Recovery(),
-		authmw.JWTAuth(jwtSecret),
+		authmw.JWTAuth(jwtCfg.Secret),
 	))
 
 	// CORS filter (runs at HTTP layer, before route matching)

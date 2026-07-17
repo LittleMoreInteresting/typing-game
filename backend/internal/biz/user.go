@@ -24,6 +24,7 @@ type UserRepo interface {
 	Create(ctx context.Context, user *User) (*User, error)
 	GetByUsername(ctx context.Context, username string) (*User, error)
 	GetByID(ctx context.Context, id int64) (*User, error)
+	UpdatePasswordHash(ctx context.Context, userID int64, hash string) error
 }
 
 // JWTConfig holds JWT configuration.
@@ -105,4 +106,18 @@ func (uc *UserUsecase) Login(ctx context.Context, username, password string) (*U
 // GetProfile returns user info by ID.
 func (uc *UserUsecase) GetProfile(ctx context.Context, userID int64) (*User, error) {
 	return uc.repo.GetByID(ctx, userID)
+}
+
+// ResetPassword sets a new password for the given username. Used at startup
+// to rotate the seeded admin password via the ADMIN_PASSWORD env var.
+func (uc *UserUsecase) ResetPassword(ctx context.Context, username, newPassword string) error {
+	user, err := uc.repo.GetByUsername(ctx, username)
+	if err != nil {
+		return err
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	return uc.repo.UpdatePasswordHash(ctx, user.ID, string(hash))
 }

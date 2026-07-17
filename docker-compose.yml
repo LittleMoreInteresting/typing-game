@@ -28,6 +28,11 @@ services:
         condition: service_healthy
     environment:
       - DB_SOURCE=host=postgres port=5432 user=postgres password=postgres dbname=typemaster sslmode=disable
+      # JWT signing secret. The value here is a dev-only default — set
+      # JWT_SECRET in your shell or a .env file for anything real.
+      - JWT_SECRET=${JWT_SECRET:-typemaster-dev-secret-change-me}
+      # Optional: reset the seeded admin (admin/admin123) password on startup.
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
 
   frontend:
     build:

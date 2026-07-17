@@ -65,6 +65,11 @@ func (r *userRepo) GetByID(ctx context.Context, id int64) (*biz.User, error) {
 	return modelToBizUser(&model), nil
 }
 
+// UpdatePasswordHash updates the password hash of a user.
+func (r *userRepo) UpdatePasswordHash(ctx context.Context, userID int64, hash string) error {
+	return r.data.db.WithContext(ctx).Model(&User{}).Where("id = ?", userID).Update("password_hash", hash).Error
+}
+
 func modelToBizUser(m *User) *biz.User {
 	return &biz.User{
 		ID:           m.ID,

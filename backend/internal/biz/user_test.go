@@ -46,6 +46,15 @@ func (r *mockUserRepo) GetByID(ctx context.Context, id int64) (*User, error) {
 	return u, nil
 }
 
+func (r *mockUserRepo) UpdatePasswordHash(ctx context.Context, userID int64, hash string) error {
+	u, ok := r.users[userID]
+	if !ok {
+		return ErrUserNotFound
+	}
+	u.PasswordHash = hash
+	return nil
+}
+
 // --- Tests ---
 
 func TestRegister(t *testing.T) {
